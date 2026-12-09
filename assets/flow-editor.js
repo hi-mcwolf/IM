@@ -117,6 +117,7 @@ function collectJumps() {
 function pageMeta(p) {
   const n = (p.cardButtons || []).length;
   const menu = p.mainMenuOverrideId === 'none' ? null : menuById(p.mainMenuOverrideId || draft.mainMenuId);
+  if (isWa()) return waPageMeta(p);
   const parts = [n ? `${n} 个卡片按钮` : '无卡片按钮'];
   if (isMs()) parts.unshift(p.msType === 'text' ? '纯文本' : `${1 + (p.moreCards || []).length} 张卡片`);
   if (isMs() && (p.quickReplies || []).length) parts.push(`${p.quickReplies.length} 个快速回复`);
@@ -156,10 +157,10 @@ function resolvePreviewMenu(page) {
 let simMode = '';
 
 function isMs() { return draft?.platform === 'messenger'; }
-function evLabel(v) { return isMs() ? msEventLabel(v) : builtinEventLabel(v); }
+function evLabel(v) { return isWa() ? waEventLabel(v) : (isMs() ? msEventLabel(v) : builtinEventLabel(v)); }
 function msFlows() { return DB.flows.filter(f => f.platform === 'messenger' && f.productLineId === draft.productLineId && f.botId === draft.botId); }
-function previewCaption() { return isMs() ? 'Messenger 预览' : 'Viber 预览'; }
-function cardBtnLimit() { return isMs() ? MS_LIMITS.cardButtons : 2; }
+function previewCaption() { return isWa() ? 'WhatsApp 预览' : (isMs() ? 'Messenger 预览' : 'Viber 预览'); }
+function cardBtnLimit(ci) { return isWa() ? waReplyLimit(pageDraft, ci) : (isMs() ? MS_LIMITS.cardButtons : 2); }
 function menuBtnLimit() { return isMs() ? MS_LIMITS.menuItems : 6; }
 function btnTextLimit() { return btnCtx && btnCtx.source === 'menu' ? MS_LIMITS.menuTitle : MS_LIMITS.btnText; }
 
@@ -225,6 +226,7 @@ function messengerPreviewHtml(page, menu) {
 }
 
 function viberPreviewHtml(page, menu) {
+  if (isWa()) return whatsappPreviewHtml(page);
   if (isMs()) return messengerPreviewHtml(page, menu);
   const botName = botDisplayName();
   const kb = menu || resolvePreviewMenu(page);
@@ -362,6 +364,7 @@ function msIssues() {
 }
 
 function issuesBannerHtml() {
+  if (isWa()) return waIssuesBannerHtml();
   const list = msIssues();
   if (!isMs()) return '';
   if (!list.length) return '<div class="ms-issues ok">Messenger 渠道校验通过</div>';
@@ -561,9 +564,9 @@ function reorderMenuButtons(ids) {
 function uploadFieldHtml(inputId, value) {
   const has = !!value;
   return `<div class="upload-field">
-    <input type="file" id="${inputId}" accept="image/jpeg,image/png" hidden onchange="onImageFileChange('${inputId}')" />
+    <input type="file" id="${inputId}" accept="${isWa() ? 'image/jpeg,image/png,image/gif' : 'image/jpeg,image/png'}" hidden onchange="onImageFileChange('${inputId}')" />
     <button type="button" class="upload-preview${has ? ' has-file' : ''}" onclick="document.getElementById('${inputId}').click()">
-      ${has ? `<img src="${esc(value)}" alt="">` : '<span>点击上传 JPEG/PNG ≤500KB</span>'}
+      ${has ? `<img src="${esc(value)}" alt="">` : `<span>${isWa() ? '点击上传 jpg / png，≤5MB' : '点击上传 JPEG/PNG ≤500KB'}</span>`}
     </button>
     ${has ? `<button type="button" class="link-btn" onclick="clearUploadedImage('${inputId}')">移除</button>` : ''}
   </div>`;
@@ -571,6 +574,13 @@ function uploadFieldHtml(inputId, value) {
 
 function readImageFile(file, done) {
   if (!file) return;
+  if (isWa() && /^image\/(jpeg|png|gif)$/.test(file.type)) {
+    if (file.size > 5 * 1024 * 1024) { showToast('图片需 ≤5MB', 'err'); return; }
+    const r = new FileReader();
+    r.onload = () => done(r.result);
+    r.readAsDataURL(file);
+    return;
+  }
   if (!/^image\/(jpeg|png)$/.test(file.type)) {
     showToast('仅支持 JPEG/PNG', 'err');
     return;
@@ -589,7 +599,7 @@ function onImageFileChange(inputId) {
   const file = input?.files?.[0];
   readImageFile(file, dataUrl => {
     if (inputId === 'pg-image') {
-      if (isMs()) syncPageForm();
+      if (isMs() || isWa()) syncPageForm();
       pageDraft.image = dataUrl;
       pageDirty = true;
       renderPageDrawer();
@@ -615,7 +625,7 @@ function onImageFileChange(inputId) {
 
 function clearUploadedImage(inputId) {
   if (inputId === 'pg-image') {
-    if (isMs()) syncPageForm();
+    if (isMs() || isWa()) syncPageForm();
     pageDraft.image = '';
     pageDirty = true;
     renderPageDrawer();
@@ -729,7 +739,7 @@ function renderEditor() {
         </table>
       </div>
     </section>`;
-  const pane = !isNew && editorTab === 'pages' ? pagesPane : (!isNew && editorTab === 'menus' && !isMs() ? menusPane : basicPane);
+  const pane = !isNew && editorTab === 'pages' ? pagesPane : (!isNew && editorTab === 'menus' && !isMs() && !isWa() ? menusPane : basicPane);
   document.getElementById('content').innerHTML = `
     <div class="flow-editor-head">
       <div>
@@ -751,7 +761,7 @@ function renderEditor() {
         <div class="tabs">
           <button class="tab${editorTab === 'basic' || isNew ? ' active' : ''}" type="button" onclick="switchEditorTab('basic')">基本信息</button>
           ${isNew ? '' : `<button class="tab${editorTab === 'pages' ? ' active' : ''}" type="button" onclick="switchEditorTab('pages')">页面列表</button>
-          ${isMs() ? '' : `<button class="tab${editorTab === 'menus' ? ' active' : ''}" type="button" onclick="switchEditorTab('menus')">底部菜单</button>`}`}
+          ${isMs() || isWa() ? '' : `<button class="tab${editorTab === 'menus' ? ' active' : ''}" type="button" onclick="switchEditorTab('menus')">底部菜单</button>`}`}
         </div>
         ${pane}
       </div>
@@ -783,7 +793,7 @@ function nextPageId() {
 
 function saveFlow() {
   syncHeaderFields();
-  const msErrs = msIssues().filter(i => i.level === 'err');
+  const msErrs = (isWa() ? waIssues() : msIssues()).filter(i => i.level === 'err');
   if (msErrs.length) {
     showToast(`存在 ${msErrs.length} 项超限，无法保存：${msErrs[0].text}`, 'err');
     return;
@@ -914,7 +924,7 @@ function renderPageDrawer() {
       <label class="field-label">页面名称<span class="req">*</span></label>
       <input class="input" id="pg-name" maxlength="30" placeholder="请输入页面名称" value="${esc(p.name)}" />
     </div>
-    ${isMs() ? msCardFieldsHtml(p) : `<div class="field">
+    ${isWa() ? waPageFieldsHtml(p) : isMs() ? msCardFieldsHtml(p) : `<div class="field">
       <label class="field-label">图片</label>
       ${uploadFieldHtml('pg-image', p.image)}
     </div>
@@ -933,7 +943,7 @@ function renderPageDrawer() {
       <button class="btn btn-outline" type="button" ${(p.quickReplies || []).length >= MS_LIMITS.quickReplies ? 'disabled' : ''} onclick="addQr()">添加快速回复</button>
       <div class="field-hint">点击一个后整组消失；不支持 URL（需要链接请用卡片按钮；底部菜单在 Messenger Bot 配置页）</div>
     </div>` : ''}
-    ${isMs() ? '' : `    <div class="field">
+    ${isMs() || isWa() ? '' : `    <div class="field">
       <label class="field-label">底部菜单</label>
       <select class="select" id="pg-menu" data-prev="${esc(p.mainMenuOverrideId || '')}" onfocus="this.dataset.prev=this.value" onchange="onPgMenuChange(this)">
         <option value="">使用对话流默认底部菜单</option>
@@ -1065,6 +1075,7 @@ async function deleteMoreCard(i) {
 }
 
 function updatePageErrors() {
+  if (isWa() && pageDraft) return waUpdatePageErrors();
   if (!isMs() || !pageDraft) return false;
   const L = MS_LIMITS;
   let bad = false;
@@ -1118,6 +1129,7 @@ function syncPageForm() {
   pageDraft.name = (document.getElementById('pg-name')?.value || '').trim();
   pageDraft.pageType = pageDraft.pageType || '首页';
   pageDraft.text = document.getElementById('pg-text')?.value || '';
+  if (isWa()) waSyncPageForm();
   if (isMs() && pageDraft.msType !== 'text') {
     pageDraft.subtitle = document.getElementById('pg-subtitle')?.value || '';
     document.querySelectorAll('[data-mc]').forEach(el => {
@@ -1154,8 +1166,8 @@ async function deleteQr(i) {
 
 function addCardButton(ci = 0) {
   syncPageForm();
-  if (cardListOf(ci).length >= cardBtnLimit()) {
-    showToast(`卡片按钮最多 ${cardBtnLimit()} 个`, 'err');
+  if (cardListOf(ci).length >= cardBtnLimit(ci)) {
+    showToast(isWa() ? `回复按钮最多 ${cardBtnLimit(ci)} 个` : `卡片按钮最多 ${cardBtnLimit()} 个`, 'err');
     return;
   }
   openButtonEdit('card', null, ci);
@@ -1357,7 +1369,7 @@ function openButtonEdit(source, index, cardIdx = 0) {
   btnDraft = index == null ? emptyButton(fallbackStyle, list.length + 1) : clone(list[index]);
   if (source === 'card') btnDraft.image = '';
   if (!btnDraft.browser && btnDraft.autoLogin) btnDraft.browser = 'internal';
-  document.getElementById('buttonDrawerTitle').textContent = source === 'card' ? '卡片按钮' : (source === 'qr' ? '快速回复' : (isMs() ? '底部菜单项' : '菜单按钮'));
+  document.getElementById('buttonDrawerTitle').textContent = isWa() ? '回复按钮' : source === 'card' ? '卡片按钮' : (source === 'qr' ? '快速回复' : (isMs() ? '底部菜单项' : '菜单按钮'));
   renderButtonDrawer();
   openDrawer('buttonDrawer');
 }
@@ -1378,7 +1390,7 @@ function actionFieldsHtml(b) {
     <div class="field">
       <label class="field-label">点击后操作<span class="req">*</span></label>
       <select class="select" id="bt-event" onchange="onBtnEventChange()">
-        ${BUTTON_EVENTS.filter(e => !(isMs() && e.value === 'Home') && !(btnCtx.source === 'qr' && e.value === 'Url')).map(e => optionHtml(e.value, e.label, b.event)).join('')}
+        ${BUTTON_EVENTS.filter(e => !((isMs() || isWa()) && e.value === 'Home') && !((btnCtx.source === 'qr' || isWa()) && e.value === 'Url')).map(e => optionHtml(e.value, e.label, b.event)).join('')}
       </select>
     </div>
     <div class="event-params" id="bt-params">${renderEventParams(b.event)}</div>`;
@@ -1438,13 +1450,14 @@ function renderButtonDrawer() {
     </div>`}
     ${needBindFieldHtml('bt-bind', !!b.needBind)}
     ${actionFieldsHtml(b)}`;
-  document.getElementById('buttonDrawerBody').innerHTML = (isMenu || isQr) ? (ms ? msMenuFields : menuFields) : cardFields;
+  document.getElementById('buttonDrawerBody').innerHTML = isWa() ? waBtnFieldsHtml(b) : ((isMenu || isQr) ? (ms ? msMenuFields : menuFields) : cardFields);
   onBtTextInput();
   document.getElementById('buttonDrawerBody').oninput = () => { btnDirty = true; };
   document.getElementById('buttonDrawerBody').onchange = () => { btnDirty = true; };
 }
 
 function onBtTextInput() {
+  if (isWa()) return waOnBtInput();
   if (!isMs()) return;
   const el = document.getElementById('bt-text');
   if (!el) return;
@@ -1598,9 +1611,10 @@ function renderEventParams(ev) {
       <label class="field-label">事件<span class="req">*</span></label>
       <select class="select" id="bt-builtin" onchange="onBuiltinChange()">
         <option value="">请选择事件</option>
-        ${(isMs() ? MS_EVENTS : BUILTIN_EVENTS).map(e => optionHtml(e.value, e.label, b.eventType)).join('')}
+        ${isWa() ? waEventOptionsHtml(b.eventType) : (isMs() ? MS_EVENTS : BUILTIN_EVENTS).map(e => optionHtml(e.value, e.label, b.eventType)).join('')}
       </select>
-    </div>${b.eventType === 'SharePhone' ? renderShareAfter(b) : ''}${b.eventType === 'Support' && !isMs() ? renderEndSupportImage(b) : ''}`;
+      ${isWa() ? waEventHintHtml() : ''}
+    </div>${b.eventType === 'SharePhone' ? renderShareAfter(b) : ''}${b.eventType === 'Support' && !isMs() && !isWa() ? renderEndSupportImage(b) : ''}`;
   }
   if (ev === 'Home') {
     return `<div class="field" style="margin:0">
@@ -1723,7 +1737,8 @@ function readButtonForm() {
       ? (btnDraft.flowId || '')
       : '',
     eventType: ev === 'Event' ? (btnDraft.eventType || '') : '',
-    endImage: ev === 'Event' && btnDraft.eventType === 'Support' && !isMs() ? (btnDraft.endImage || '') : '',
+    endImage: ev === 'Event' && btnDraft.eventType === 'Support' && !isMs() && !isWa() ? (btnDraft.endImage || '') : '',
+    desc: isWa() ? (document.getElementById('bt-desc')?.value || btnDraft.desc || '').trim() : '',
     shareAfter: ev === 'Event' && btnDraft.eventType === 'SharePhone' ? (btnDraft.shareAfter || '') : '',
     menuId: ev === 'Home' ? (btnDraft.menuId || '') : '',
     needBind: !!btnDraft.needBind,
@@ -1826,10 +1841,11 @@ function saveButton() {
       showToast(`按钮文案最多 ${MS_LIMITS.btnText} 字符`, 'err');
       return;
     }
+    if (isWa() && !waValidateButton(b)) return;
     if (!validateButtonAction(b)) return;
     const cl = cardListOf(btnCtx.cardIdx || 0);
-    if (btnCtx.index == null && cl.length >= cardBtnLimit()) {
-      showToast(`卡片按钮最多 ${cardBtnLimit()} 个`, 'err');
+    if (btnCtx.index == null && cl.length >= cardBtnLimit(btnCtx.cardIdx || 0)) {
+      showToast(isWa() ? `回复按钮最多 ${cardBtnLimit(btnCtx.cardIdx || 0)} 个` : `卡片按钮最多 ${cardBtnLimit()} 个`, 'err');
       return;
     }
     if (btnCtx.index == null) cl.push(b);

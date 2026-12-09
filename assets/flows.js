@@ -5,8 +5,9 @@ let page = 1;
 let filters = readQueryFilters(['pl', 'platform', 'bot', 'flowId', 'flowName', 'status']);
 
 if (!filters.pl) filters.pl = defaultProductLine();
-if (!filters.platform) filters.platform = defaultPlatform();
-if (!filters.bot) filters.bot = defaultBot(filters.pl, filters.platform);
+/* 平台默认空 → 列表提示「请先选择平台」；Bot 默认「全部」 */
+if (!filters.platform) { filters.bot = ''; filters.flowId = ''; filters.flowName = ''; filters.status = ''; }
+if (filters.bot && !botsByScope(filters.pl, filters.platform).some(b => b.id === filters.bot)) filters.bot = '';
 
 function applyQuery() {
   filters.pl = document.getElementById('f-pl')?.value || '';
@@ -22,19 +23,21 @@ function applyQuery() {
 
 function onPlChange() {
   filters.pl = document.getElementById('f-pl').value;
-  filters.bot = defaultBot(filters.pl, filters.platform);
+  filters.bot = '';
   filters.flowId = '';
   filters.flowName = '';
-  document.getElementById('f-bot').innerHTML = botOptions(filters.pl, filters.bot, filters.platform);
+  document.getElementById('f-bot').innerHTML = listBotOptions(filters.pl, filters.platform, '');
   applyQuery();
 }
 
 function onPlatformChange() {
   filters.platform = document.getElementById('f-platform').value;
-  filters.bot = defaultBot(filters.pl, filters.platform);
+  filters.bot = '';
   filters.flowId = '';
   filters.flowName = '';
-  document.getElementById('f-bot').innerHTML = botOptions(filters.pl, filters.bot, filters.platform);
+  filters.status = '';
+  document.getElementById('f-bot').innerHTML = listBotOptions(filters.pl, filters.platform, '');
+  ['f-flow-id', 'f-flow-name', 'f-status'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
   applyQuery();
 }
 
@@ -44,11 +47,19 @@ function gotoPage(p) {
 }
 
 function scopedFlows() {
+  if (!filters.platform) return [];
   return normalFlows().filter(f =>
     (!filters.pl || f.productLineId === filters.pl) &&
     (!filters.bot || f.botId === filters.bot) &&
-    (!filters.platform || f.platform === filters.platform || !f.platform)
+    (f.platform === filters.platform || !f.platform)
   );
+}
+
+/* 底部菜单列（WA PRD 6.2.4）：Viber/Telegram 显示默认主菜单名；Messenger/WhatsApp 显示「Bot 级配置」 */
+function menuColText(f) {
+  if (['messenger', 'whatsapp'].includes(f.platform)) return 'Bot 级配置';
+  const menu = menuById(f.mainMenuId);
+  return menu ? menu.name : '-';
 }
 
 function filteredFlows() {
@@ -59,7 +70,7 @@ function filteredFlows() {
       if (filters.status && f.status !== filters.status) return false;
       return true;
     })
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .sort((a, b) => (filters.bot ? 0 : cmpBotName(a, b)) || b.updatedAt.localeCompare(a.updatedAt));
 }
 
 function render() {
@@ -67,11 +78,12 @@ function render() {
   const start = (page - 1) * PAGE_SIZE;
   const list = all.slice(start, start + PAGE_SIZE);
   const scope = scopedFlows();
+  const dis = filters.platform ? '' : 'disabled';
   document.getElementById('content').innerHTML = `
     <div class="page-header">
       <div>
         <h1 class="page-title">对话流</h1>
-        <p class="page-desc">配置底部菜单 + 多页面承接结构</p>
+        <p class="page-desc">配置多页面承接结构；Viber / Telegram 在对话流内配置底部菜单，Messenger / WhatsApp 菜单在「IM Bot 配置」</p>
       </div>
       <div class="page-header-actions">
         <button class="btn btn-primary" type="button" onclick="goNew()">
@@ -87,29 +99,29 @@ function render() {
         </div>
         <div class="filter-item">
           <span class="filter-label">平台</span>
-          <select class="select" id="f-platform" onchange="onPlatformChange()">${platformOptions(filters.platform)}</select>
+          <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform)}</select>
         </div>
         <div class="filter-item">
           <span class="filter-label">Bot</span>
-          <select class="select" id="f-bot" onchange="applyQuery()">${botOptions(filters.pl, filters.bot, filters.platform)}</select>
+          <select class="select" id="f-bot" ${dis} onchange="applyQuery()">${listBotOptions(filters.pl, filters.platform, filters.bot)}</select>
         </div>
         <div class="filter-item">
           <span class="filter-label">对话流 ID</span>
-          <select class="select" id="f-flow-id" onchange="applyQuery()">
+          <select class="select" id="f-flow-id" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             ${scope.map(f => optionHtml(f.id, f.id, filters.flowId)).join('')}
           </select>
         </div>
         <div class="filter-item">
           <span class="filter-label">对话流名称</span>
-          <select class="select" id="f-flow-name" onchange="applyQuery()">
+          <select class="select" id="f-flow-name" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             ${scope.map(f => optionHtml(f.id, f.name, filters.flowName)).join('')}
           </select>
         </div>
         <div class="filter-item">
           <span class="filter-label">状态</span>
-          <select class="select" id="f-status" onchange="applyQuery()">
+          <select class="select" id="f-status" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             <option value="published"${filters.status === 'published' ? ' selected' : ''}>启用</option>
             <option value="offline"${filters.status === 'offline' ? ' selected' : ''}>禁用</option>
@@ -126,9 +138,11 @@ function render() {
         <table class="table table-nowrap">
           <thead>
             <tr>
+              <th>平台</th>
+              <th>Bot 名称</th>
               <th>对话流 ID</th>
               <th>名称</th>
-              <th>${filters.platform === 'messenger' ? '底部菜单' : '默认主菜单'}</th>
+              <th>底部菜单</th>
               <th>页面数</th>
               <th>状态</th>
               <th class="col-ops">操作</th>
@@ -136,12 +150,13 @@ function render() {
           </thead>
           <tbody>
             ${list.length ? list.map(f => {
-              const menu = menuById(f.mainMenuId);
               const published = f.status === 'published';
               return `<tr>
+                <td>${esc(platformName(f.platform))}</td>
+                <td>${esc(botNameOf(f.botId))}</td>
                 <td>${esc(f.id)}</td>
                 <td>${esc(f.name)}</td>
-                <td>${esc(filters.platform === 'messenger' ? 'Bot 级配置' : (menu ? menu.name : '-'))}</td>
+                <td>${esc(menuColText(f))}</td>
                 <td>${(f.pages || []).length}</td>
                 <td>${statusTag(f.status)}</td>
                 <td class="col-ops">
@@ -151,7 +166,7 @@ function render() {
                   ${published ? `<button class="link-btn" type="button" onclick="disableFlow('${esc(f.id)}')">禁用</button>` : ''}
                 </td>
               </tr>`;
-            }).join('') : `<tr><td colspan="6"><div class="table-empty">暂无数据</div></td></tr>`}
+            }).join('') : listEmptyRow(8, filters.platform)}
           </tbody>
         </table>
       </div>
@@ -161,11 +176,9 @@ function render() {
 }
 
 function goNew() {
-  if (!filters.pl || !filters.bot) {
-    showToast('请先选择产品线与 Bot', 'err');
-    return;
-  }
-  const q = `pl=${encodeURIComponent(filters.pl)}&platform=${encodeURIComponent(filters.platform)}&bot=${encodeURIComponent(filters.bot)}`;
+  const platform = filters.platform || defaultPlatform();
+  const bot = filters.bot || defaultBot(filters.pl, platform);
+  const q = `pl=${encodeURIComponent(filters.pl)}&platform=${encodeURIComponent(platform)}&bot=${encodeURIComponent(bot)}`;
   location.href = `flow-editor.html?${q}`;
 }
 

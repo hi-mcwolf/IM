@@ -1,6 +1,6 @@
 /* IM Bot 用户分层 v0.4 — 内存 + sessionStorage mock */
 
-const STORE_KEY = 'im-bot-layering-v27-ms';
+const STORE_KEY = 'im-bot-layering-v28-wa';
 
 const PRODUCT_LINES = [
   { id: 'digiplus', name: 'digiplus' },
@@ -10,10 +10,26 @@ const PRODUCT_LINES = [
 const PLATFORMS = [
   { id: 'viber', name: 'viber' },
   { id: 'telegram', name: 'telegram' },
-  { id: 'messenger', name: 'messenger' }
+  { id: 'messenger', name: 'messenger' },
+  { id: 'whatsapp', name: 'whatsapp' }
 ];
 
-const PLATFORM_BOT_KEYS = { viber: 'vb', telegram: 'tg', messenger: 'ms' };
+const PLATFORM_BOT_KEYS = { viber: 'vb', telegram: 'tg', messenger: 'ms', whatsapp: 'wa' };
+
+/* WhatsApp 渠道能力约束（WA PRD 4.8 / 6.3） */
+const WA_LIMITS = {
+  textBody: 4096, btnBody: 1024, cards: 10, carouselCardText: 160, carouselNewlines: 2,
+  textReplies: 10, singleReplies: 3, carouselReplies: 2, btnTitle: 20, btnDesc: 72,
+  menuItems: 10, menuTitle: 24, menuDesc: 72, menuBody: 1024, keywords: 10, keywordLen: 20,
+  listBtn: 20, urlTip: 100, sceneName: 60, askMsg: 200, joinMsg: 200, shareText: 1024
+};
+const WA_EVENTS = [
+  { value: 'Support', label: '开启客服' },
+  { value: 'SharePhone', label: '分享手机号' },
+  { value: 'OpenMenu', label: '打开菜单' }
+];
+const WA_MENU_EVENTS = WA_EVENTS.filter(e => e.value !== 'OpenMenu');
+function waEventLabel(v) { return WA_EVENTS.find(e => e.value === v)?.label || builtinEventLabel(v); }
 
 /* Messenger 渠道能力约束（PRD 4.6） */
 const MS_LIMITS = {
@@ -101,6 +117,7 @@ function makeBtn(id, text, event, extra = {}) {
     image: extra.image || '',
     needBind: !!extra.needBind,
     menuId: extra.menuId || '',
+    desc: extra.desc || '',
     sort: extra.sort || 1
   };
 }
@@ -114,6 +131,10 @@ function makePage(id, name, pageType, extra = {}) {
     text: extra.text || '',
     subtitle: extra.subtitle || '',
     msType: extra.msType || 'card',
+    waType: extra.waType || 'text',
+    btnType: extra.btnType || 'reply',
+    cardText: extra.cardText || '',
+    urlBtn: extra.urlBtn || { text: '', url: '' },
     moreCards: extra.moreCards || [],
     quickReplies: extra.quickReplies || [],
     cardButtons: extra.cardButtons || [],
@@ -135,6 +156,8 @@ const SEED = {
       botUsername: '@BingoPlusBot',
       msPageId: '104829376501234',
       msUrl: 'https://m.me/BingoPlusBot',
+      vbUri: 'bingoplusofficial',
+      waPhone: '',
       productLineId: 'BingoPlus',
       platforms: ['tg', 'wa', 'vb', 'ms'],
       status: 'SUCCESS',
@@ -164,10 +187,23 @@ const SEED = {
       botName: 'GameLobby_Bot',
       botToken: '5510****:AAF****LpZyT',
       botUsername: '@GameLobbyBot',
+      vbUri: 'gamelobby',
       productLineId: 'digiplus',
       platforms: ['vb'],
       status: 'SUCCESS',
       createTime: '2026-07-01 09:12:45',
+      autoLoginPages: []
+    },
+    {
+      id: 'bot_4',
+      botName: 'BingoPlus WA',
+      botToken: 'EAAG****:WABA****8821',
+      botUsername: '',
+      waPhone: '+639171234567',
+      productLineId: 'BingoPlus',
+      platforms: ['wa'],
+      status: 'SUCCESS',
+      createTime: '2026-11-20 14:02:11',
       autoLoginPages: []
     }
   ],
@@ -463,6 +499,106 @@ const SEED = {
           ]
         })
       ]
+    },
+    {
+      id: 'flow_wa_home',
+      name: 'WhatsApp 默认承接',
+      productLineId: 'BingoPlus',
+      platform: 'whatsapp',
+      botId: 'bot_4',
+      type: 'normal',
+      status: 'published',
+      mainMenuId: '',
+      firstPageId: 'wa_home',
+      remark: 'WhatsApp 渠道演示对话流',
+      updatedAt: '2026-12-08 18:00:00',
+      pages: [
+        makePage('wa_home', '欢迎页（纯文本→列表）', '首页', {
+          order: 0, waType: 'text', btnType: 'reply',
+          text: 'Hi {nickname}, welcome back to *BingoPlus*! Your VIP offers for this week are ready.',
+          cardButtons: [
+            makeBtn('wab_1', 'View Promotions', 'Page', { pageId: 'wa_carousel', desc: 'This week\'s VIP offers', sort: 1 }),
+            makeBtn('wab_2', 'Deposit', 'Page', { pageId: 'wa_deposit', desc: 'Top up your wallet', sort: 2 }),
+            makeBtn('wab_3', 'Chat with Agent', 'Event', { eventType: 'Support', sort: 3 })
+          ]
+        }),
+        makePage('wa_card', 'VIP 单卡', '列表', {
+          order: 1, waType: 'card', btnType: 'reply',
+          image: 'https://cdn.example.com/vip.jpg',
+          cardText: 'VIP Exclusive Rewards',
+          text: 'Claim your weekly cashback before Sunday.',
+          cardButtons: [
+            makeBtn('wab_4', 'Claim Now', 'Page', { pageId: 'wa_deposit', sort: 1 }),
+            makeBtn('wab_5', 'More Offers', 'Page', { pageId: 'wa_carousel', sort: 2 })
+          ]
+        }),
+        makePage('wa_carousel', '活动轮播', '列表', {
+          order: 2, waType: 'card', btnType: 'reply',
+          text: 'Swipe to see this week\'s promotions 👉',
+          image: 'https://cdn.example.com/offer.jpg',
+          cardText: 'First deposit bonus up to 100%',
+          cardButtons: [
+            makeBtn('wab_6', 'Join Deposit Promo', 'Page', { pageId: 'wa_deposit', sort: 1 }),
+            makeBtn('wab_7', 'Deposit Rules', 'Page', { pageId: 'wa_card', sort: 2 })
+          ],
+          moreCards: [
+            { id: 'wmc_1', text: 'Invite friends, both get rewards', image: 'https://cdn.example.com/welcome.jpg',
+              buttons: [makeBtn('wab_8', 'Invite Friends', 'Page', { pageId: 'wa_card', sort: 1 }), makeBtn('wab_9', 'Invite Rules', 'Page', { pageId: 'wa_card', sort: 2 })],
+              urlBtn: { text: '', url: '' } },
+            { id: 'wmc_2', text: 'VIP weekly cashback', image: 'https://cdn.example.com/vip.jpg',
+              buttons: [makeBtn('wab_10', 'Get Cashback', 'Page', { pageId: 'wa_card', sort: 1 }), makeBtn('wab_11', 'Ask Agent', 'Event', { eventType: 'Support', sort: 2 })],
+              urlBtn: { text: '', url: '' } }
+          ]
+        }),
+        makePage('wa_deposit', '充值（URL 页面）', '过渡', {
+          order: 3, waType: 'text', btnType: 'url',
+          text: 'Tap the button below to top up. Deposits arrive within 1 minute.',
+          urlBtn: { text: 'Deposit Now', url: 'https://bp.com/deposit?mid={memberId}' }
+        })
+      ]
+    },
+    {
+      id: 'flow_wa_guest',
+      name: 'WhatsApp 未绑定引导',
+      productLineId: 'BingoPlus',
+      platform: 'whatsapp',
+      botId: 'bot_4',
+      type: 'normal',
+      status: 'published',
+      mainMenuId: '',
+      firstPageId: 'wa_guest',
+      remark: '兜底 / 是否绑定=否 的策略使用',
+      updatedAt: '2026-12-08 10:00:00',
+      pages: [
+        makePage('wa_guest', '访客欢迎', '首页', {
+          order: 0, waType: 'text', btnType: 'reply',
+          text: 'Welcome to BingoPlus! Share your phone number to unlock your member benefits.',
+          cardButtons: [
+            makeBtn('wab_g1', 'Share Phone', 'Event', { eventType: 'SharePhone', shareAfter: 'Flow', flowId: 'flow_wa_home', sort: 1 }),
+            makeBtn('wab_g2', 'Open Menu', 'Event', { eventType: 'OpenMenu', sort: 2 })
+          ]
+        })
+      ]
+    },
+    {
+      id: 'flow_wa_official',
+      name: 'Official WA 承接',
+      productLineId: 'BingoPlus',
+      platform: 'whatsapp',
+      botId: 'bot_1',
+      type: 'normal',
+      status: 'published',
+      mainMenuId: '',
+      firstPageId: 'wao_home',
+      remark: '未配置菜单的 Bot，用于对照（无菜单按钮、打开菜单不可选）',
+      updatedAt: '2026-12-07 10:00:00',
+      pages: [
+        makePage('wao_home', '欢迎页', '首页', {
+          order: 0, waType: 'text', btnType: 'reply',
+          text: 'Hello from BingoPlus Official.',
+          cardButtons: [makeBtn('wao_b1', 'Chat with Agent', 'Event', { eventType: 'Support', sort: 1 })]
+        })
+      ]
     }
   ],
   scenes: [
@@ -501,7 +637,11 @@ const SEED = {
     },
     { id: 'vip_big', name: 'VIP大客', productLineId: 'BingoPlus', platform: 'messenger', botId: 'bot_1', status: 'active', remark: 'm.me ref=vip_big', createdAt: '2026-10-20 10:00:00', updatedAt: '2026-10-26 18:00:00' },
     { id: 'member', name: '普通会员', productLineId: 'BingoPlus', platform: 'messenger', botId: 'bot_1', status: 'active', remark: '', createdAt: '2026-10-20 10:05:00', updatedAt: '2026-10-25 12:00:00' },
-    { id: 'cs', name: '客服', productLineId: 'BingoPlus', platform: 'messenger', botId: 'bot_1', status: 'active', remark: '客服入口', createdAt: '2026-10-20 10:10:00', updatedAt: '2026-10-24 09:00:00' }
+    { id: 'cs', name: '客服', productLineId: 'BingoPlus', platform: 'messenger', botId: 'bot_1', status: 'active', remark: '客服入口', createdAt: '2026-10-20 10:10:00', updatedAt: '2026-10-24 09:00:00' },
+    { id: 'wa_vip', name: 'Hi, I want VIP offers', productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_4', status: 'active', remark: 'VIP 短信投放', createdAt: '2026-12-01 10:00:00', updatedAt: '2026-12-08 18:00:00' },
+    { id: 'wa_promo', name: "Hi, show me today's promo", productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_4', status: 'active', remark: 'FB 广告落地页按钮', createdAt: '2026-12-01 10:05:00', updatedAt: '2026-12-07 12:00:00' },
+    { id: 'wa_cs', name: 'I need help with my account', productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_4', status: 'disabled', remark: '未被引用，可改名', createdAt: '2026-12-01 10:10:00', updatedAt: '2026-12-06 09:00:00' },
+    { id: 'wa_official', name: 'Hello BingoPlus', productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_1', status: 'active', remark: '号码获取失败示例', createdAt: '2026-12-02 10:00:00', updatedAt: '2026-12-05 09:00:00' }
   ],
   strategies: [
     {
@@ -589,8 +729,42 @@ const SEED = {
       status: 'active',
       remark: '未绑定用户承接，获取身份后重新匹配',
       createdAt: '2026-10-28 10:00:00'
-    }
+    },
+    { id: 'strategy_wa_vip', name: 'WA VIP6-8 承接', sceneIds: ['wa_vip'], productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_4', needBind: true,
+      protosTagIds: ['user_level'], tags: ['V6', 'V7', 'V8'], flowId: 'flow_wa_home', priority: 10, effectiveStart: '', effectiveEnd: '', status: 'active', remark: '', createdAt: '2026-12-02 12:00:00' },
+    { id: 'strategy_wa_guest', name: 'WA 未绑定引导', sceneIds: ['wa_promo'], productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_4', needBind: false,
+      protosTagIds: [], tags: [], flowId: 'flow_wa_guest', priority: 20, effectiveStart: '', effectiveEnd: '', status: 'active', remark: '', createdAt: '2026-12-02 12:10:00' },
+    { id: 'strategy_wa_fb', name: 'WA 兜底（绑定流程）', type: 'fallback', sceneIds: [], productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_4',
+      protosTagIds: [], tags: [], flowId: 'flow_wa_guest', priority: 999, effectiveStart: '', effectiveEnd: '', status: 'active', remark: '', createdAt: '2026-12-02 12:20:00' },
+    { id: 'strategy_wa_official', name: 'Official WA 默认', sceneIds: ['wa_official'], productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_1', needBind: true,
+      protosTagIds: ['user_level'], tags: ['V1', 'V2', 'V3'], flowId: 'flow_wa_official', priority: 10, effectiveStart: '', effectiveEnd: '', status: 'active', remark: '', createdAt: '2026-12-03 12:00:00' }
   ],
+  waCfgsPub: {
+    'BingoPlus::bot_4': {
+      menuBody: 'What can we help you with?',
+      items: [
+        { id: 'wmi_1', title: 'Deposit', desc: 'Top up your wallet', action: 'Page', flowId: 'flow_wa_home', pageId: 'wa_deposit', eventType: '' },
+        { id: 'wmi_2', title: 'Promotions', desc: "This week's offers", action: 'Flow', flowId: 'flow_wa_home', pageId: '', eventType: '' },
+        { id: 'wmi_3', title: 'Chat with Agent', desc: '', action: 'Event', flowId: '', pageId: '', eventType: 'Support' },
+        { id: 'wmi_4', title: 'Share Phone', desc: 'Bind your account', action: 'Event', flowId: '', pageId: '', eventType: 'SharePhone' }
+      ],
+      menuBtn: 'Menu',
+      keywords: ['menu', '0'],
+      listBtn: 'Options',
+      urlTip: 'Reply "menu" to see the menu',
+      boundToSupport: false,
+      askMsg: 'Do you need help from our support team? Tap the button below.',
+      transferBtn: 'Chat with Agent',
+      joinMsg: "You're now connected to our support team.",
+      endBtn: 'End Chat',
+      supportTimeout: 20,
+      endFlowId: 'flow_wa_home',
+      sharePrompt: 'Tap the button below to share your phone number. No need to type it.',
+      nonPhTip: 'Only Philippine (+63) numbers are supported. Please use a WhatsApp account with a Philippine number.',
+      retryTip: 'You can share your phone number anytime to complete binding.',
+      publishedAt: '2026-12-08 18:30:00'
+    }
+  },
 };
 
 function loadStore() {
@@ -840,6 +1014,7 @@ function defaultMsCfg() {
     promptText: '您好，需要为您转接人工客服吗？点击下方按钮即可转接。',
     qrTitle: '转人工客服',
     endText: '结束会话',
+    supportTimeout: 20,
     endAction: { type: 'Flow', flowId: 'flow_ms_vip' },
     items: [
       { id: 'mi_1', title: '首页', action: 'Page', flowId: 'flow_ms_vip', pageId: 'ms_home', eventType: '', url: '', endAction: null },
@@ -851,7 +1026,7 @@ function defaultMsCfg() {
 /* 无草稿：编辑内容只在页面内存中，发布后才生效；对话流预览等读取已发布配置，未发布过则用默认 */
 function getMsCfg(pl, botId) {
   const pub = getMsCfgPub(pl, botId);
-  if (pub) { const c = clone(pub); delete c.publishedAt; return c; }
+  if (pub) { const c = Object.assign(defaultMsCfg(), clone(pub)); delete c.publishedAt; return c; }
   return defaultMsCfg();
 }
 function getMsCfgPub(pl, botId) {
@@ -861,4 +1036,81 @@ function publishMsCfg(pl, botId, cfg) {
   if (!DB.msCfgsPub) DB.msCfgsPub = {};
   DB.msCfgsPub[msCfgKey(pl, botId)] = Object.assign(clone(cfg), { publishedAt: nowTs() });
   saveStore();
+}
+
+
+/* IM Bot 配置 · WhatsApp（WA PRD 6.4）：菜单 / 关键词 / 文案 / 客服 / 分享手机号；无草稿，已发布配置存 DB.waCfgsPub，发布后立即生效 */
+function defaultWaCfg() {
+  return {
+    menuBody: 'Please choose an option:',
+    items: [],
+    menuBtn: 'Menu',
+    keywords: ['menu'],
+    listBtn: 'Options',
+    urlTip: '',
+    boundToSupport: false,
+    askMsg: 'Do you need help from our support team? Tap the button below.',
+    transferBtn: 'Chat with Agent',
+    joinMsg: "You're now connected to our support team.",
+    endBtn: 'End Chat',
+    supportTimeout: 20,
+    endFlowId: '',
+    sharePrompt: 'Tap the button below to share your phone number. No need to type it.',
+    nonPhTip: 'Only Philippine (+63) numbers are supported. Please use a WhatsApp account with a Philippine number.',
+    retryTip: 'You can share your phone number anytime to complete binding.'
+  };
+}
+function getWaCfgPub(pl, botId) { return (DB.waCfgsPub || {})[msCfgKey(pl, botId)] || null; }
+function getWaCfg(pl, botId) {
+  const pub = getWaCfgPub(pl, botId);
+  const c = Object.assign(defaultWaCfg(), pub ? clone(pub) : {});
+  delete c.publishedAt;
+  return c;
+}
+function publishWaCfg(pl, botId, cfg) {
+  if (!DB.waCfgsPub) DB.waCfgsPub = {};
+  DB.waCfgsPub[msCfgKey(pl, botId)] = Object.assign(clone(cfg), { publishedAt: nowTs() });
+  saveStore();
+}
+function waNorm(s) { return String(s || '').trim().toLowerCase(); }
+/* 关键词命中集合：关键词本身 + 「/关键词」 */
+function waKeywordSet(cfg) {
+  const set = new Set();
+  ((cfg && cfg.items && cfg.items.length) ? (cfg.keywords || []) : []).forEach(k => { set.add(waNorm(k)); set.add('/' + waNorm(k)); });
+  return set;
+}
+function botById(id) { return (DB.bots || []).find(b => b.id === id); }
+function botNameOf(id) { return botById(id)?.botName || id || '-'; }
+function platformName(id) { return PLATFORMS.find(p => p.id === id)?.name || id || '-'; }
+/* 来源链接（WA PRD 6.1.3） */
+function waPhoneDigits(botId) { return String(botById(botId)?.waPhone || '').replace(/[^0-9]/g, ''); }
+function sceneLink(platform, botId, code, name) {
+  const bot = botById(botId);
+  if (platform === 'messenger') {
+    const base = (bot?.msUrl || '').replace(/\/+$/, '') || (bot?.msPageId ? `https://m.me/${bot.msPageId}` : 'https://m.me/{Page ID}');
+    return { url: `${base}?ref=${code || '{来源code}'}`, ok: true };
+  }
+  if (platform === 'viber') {
+    return { url: `viber://pa?chatURI=${bot?.vbUri || '{URI}'}&context=${code || '{来源code}'}`, ok: true };
+  }
+  if (platform === 'whatsapp') {
+    const phone = waPhoneDigits(botId);
+    if (!phone) return { url: '', ok: false, err: '号码获取失败，请稍后重试' };
+    return { url: `https://wa.me/${phone}?text=${encodeURIComponent(name || '')}`, ok: true };
+  }
+  return { url: '', ok: false, err: '-' };
+}
+/* 列表「Bot=全部」时按 Bot 名称排序 */
+function cmpBotName(a, b) { return botNameOf(a.botId).localeCompare(botNameOf(b.botId)); }
+
+/* 列表页筛选（WA PRD 6.1.2 / 6.2.2）：平台默认空；Bot 选平台后可用，默认「全部」 */
+function listPlatformOptions(selected) {
+  return `<option value=""${selected ? '' : ' selected'}>请选择平台</option>` + platformOptions(selected);
+}
+function listBotOptions(pl, platform, selected) {
+  if (!platform) return '<option value="">全部</option>';
+  return `<option value="">全部</option>` + botsByScope(pl, platform).map(b => optionHtml(b.id, b.botName, selected)).join('');
+}
+function listEmptyRow(colspan, platform) {
+  return `<tr><td colspan="${colspan}"><div class="table-empty">${platform ? '暂无数据' : '请先选择平台'}</div></td></tr>`;
 }

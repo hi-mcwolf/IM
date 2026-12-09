@@ -12,8 +12,10 @@ let sceneOpen = false;
 let protosRows = [{ parentId: '', childIds: [] }];
 
 if (!filters.pl) filters.pl = defaultProductLine();
-if (!filters.platform) filters.platform = defaultPlatform();
-if (!filters.bot) filters.bot = defaultBot(filters.pl, filters.platform);
+/* 平台默认空 → 列表提示「请先选择平台」；Bot 默认「全部」 */
+if (!filters.platform) { filters.bot = ''; filters.strategyId = ''; filters.strategyName = ''; filters.sceneCode = ''; filters.sceneName = ''; filters.status = ''; }
+if (filters.bot && !botsByScope(filters.pl, filters.platform).some(b => b.id === filters.bot)) filters.bot = '';
+const BIND_PLATFORMS = ['viber', 'messenger', 'whatsapp'];
 
 function applyQuery() {
   filters.pl = document.getElementById('f-pl')?.value || '';
@@ -31,23 +33,25 @@ function applyQuery() {
 
 function onPlChange() {
   filters.pl = document.getElementById('f-pl').value;
-  filters.bot = defaultBot(filters.pl, filters.platform);
+  filters.bot = '';
   filters.strategyId = '';
   filters.strategyName = '';
   filters.sceneCode = '';
   filters.sceneName = '';
-  document.getElementById('f-bot').innerHTML = botOptions(filters.pl, filters.bot, filters.platform);
+  document.getElementById('f-bot').innerHTML = listBotOptions(filters.pl, filters.platform, '');
   applyQuery();
 }
 
 function onPlatformChange() {
   filters.platform = document.getElementById('f-platform').value;
-  filters.bot = defaultBot(filters.pl, filters.platform);
+  filters.bot = '';
   filters.strategyId = '';
   filters.strategyName = '';
   filters.sceneCode = '';
   filters.sceneName = '';
-  document.getElementById('f-bot').innerHTML = botOptions(filters.pl, filters.bot, filters.platform);
+  filters.status = '';
+  document.getElementById('f-bot').innerHTML = listBotOptions(filters.pl, filters.platform, '');
+  ['f-strategy-id', 'f-strategy-name', 'f-scene-code', 'f-scene-name', 'f-status'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
   applyQuery();
 }
 
@@ -66,9 +70,10 @@ function gotoPage(p) {
 }
 
 function scopedStrategies() {
+  if (!filters.platform) return [];
   return DB.strategies.filter(s => {
     if (filters.pl && s.productLineId !== filters.pl) return false;
-    if (filters.platform && s.platform && s.platform !== filters.platform) return false;
+    if (s.platform && s.platform !== filters.platform) return false;
     if (filters.bot && s.botId !== filters.bot) return false;
     return true;
   });
@@ -87,7 +92,8 @@ function filteredStrategies() {
     })
     .sort((a, b) => {
       const rank = s => (s.type === 'fallback' ? 1 : 0);
-      return rank(a) - rank(b) || a.priority - b.priority || a.id.localeCompare(b.id);
+      /* Bot=全部：先按 Bot 名称，同一 Bot 内优先级升序、兜底最后 */
+      return (filters.bot ? 0 : cmpBotName(a, b)) || rank(a) - rank(b) || a.priority - b.priority || a.id.localeCompare(b.id);
     });
 }
 
@@ -116,7 +122,7 @@ function needBindOf(s) { return s?.needBind !== false; }
 function bindFieldVisible() {
   const plat = document.getElementById('st-platform')?.value;
   const field = document.getElementById('st-bind-field');
-  return !!field && ['viber', 'messenger'].includes(plat) && !(editingFallback() || creatingFallback());
+  return !!field && BIND_PLATFORMS.includes(plat) && !(editingFallback() || creatingFallback());
 }
 
 function currentNeedBind() {
@@ -199,8 +205,10 @@ function render() {
   const all = filteredStrategies();
   const start = (page - 1) * PAGE_SIZE;
   const list = all.slice(start, start + PAGE_SIZE);
-  const scopeScenes = scenesByScope(filters.pl, filters.bot, filters.platform);
+  const scopeScenes = filters.platform ? scenesByScope(filters.pl, filters.bot, filters.platform).filter(s => s.platform === filters.platform) : [];
   const scopeStrategies = scopedStrategies();
+  const dis = filters.platform ? '' : 'disabled';
+  const showBind = BIND_PLATFORMS.includes(filters.platform);
   document.getElementById('content').innerHTML = `
     <div class="page-header">
       <div>
@@ -221,43 +229,43 @@ function render() {
         </div>
         <div class="filter-item">
           <span class="filter-label">平台</span>
-          <select class="select" id="f-platform" onchange="onPlatformChange()">${platformOptions(filters.platform)}</select>
+          <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform)}</select>
         </div>
         <div class="filter-item">
           <span class="filter-label">Bot</span>
-          <select class="select" id="f-bot" onchange="onBotChange()">${botOptions(filters.pl, filters.bot, filters.platform)}</select>
+          <select class="select" id="f-bot" ${dis} onchange="onBotChange()">${listBotOptions(filters.pl, filters.platform, filters.bot)}</select>
         </div>
         <div class="filter-item">
           <span class="filter-label">策略 ID</span>
-          <select class="select" id="f-strategy-id" onchange="applyQuery()">
+          <select class="select" id="f-strategy-id" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             ${scopeStrategies.map(s => optionHtml(s.id, s.id, filters.strategyId)).join('')}
           </select>
         </div>
         <div class="filter-item">
           <span class="filter-label">策略名称</span>
-          <select class="select" id="f-strategy-name" onchange="applyQuery()">
+          <select class="select" id="f-strategy-name" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             ${scopeStrategies.map(s => optionHtml(s.id, s.name || s.id, filters.strategyName)).join('')}
           </select>
         </div>
         <div class="filter-item">
           <span class="filter-label">来源 code</span>
-          <select class="select" id="f-scene-code" onchange="applyQuery()">
+          <select class="select" id="f-scene-code" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             ${scopeScenes.map(s => optionHtml(s.id, s.id, filters.sceneCode)).join('')}
           </select>
         </div>
         <div class="filter-item">
           <span class="filter-label">来源名称</span>
-          <select class="select" id="f-scene-name" onchange="applyQuery()">
+          <select class="select" id="f-scene-name" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             ${scopeScenes.map(s => optionHtml(s.id, s.name, filters.sceneName)).join('')}
           </select>
         </div>
         <div class="filter-item">
           <span class="filter-label">状态</span>
-          <select class="select" id="f-status" onchange="applyQuery()">
+          <select class="select" id="f-status" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             <option value="active"${filters.status === 'active' ? ' selected' : ''}>启用</option>
             <option value="disabled"${filters.status === 'disabled' ? ' selected' : ''}>停用</option>
@@ -274,12 +282,14 @@ function render() {
         <table class="table strategy-table">
           <thead>
             <tr>
+              <th class="col-nowrap">平台</th>
+              <th class="col-nowrap">Bot 名称</th>
               <th class="col-nowrap">优先级</th>
               <th>策略 ID</th>
               <th>策略名称</th>
               <th>来源</th>
               <th>星灵标签</th>
-              ${['viber', 'messenger'].includes(filters.platform) ? '<th>是否绑定</th>' : ''}
+              ${showBind ? '<th>是否绑定</th>' : ''}
               <th>对话流</th>
               <th>生效时间</th>
               <th class="col-nowrap">状态</th>
@@ -291,12 +301,14 @@ function render() {
               const flow = flowById(s.flowId);
               const fb = isFallbackStrategy(s);
               return `<tr${fb ? ' class="fallback-row"' : ''}>
+                <td class="col-nowrap">${esc(platformName(s.platform))}</td>
+                <td class="col-nowrap">${esc(botNameOf(s.botId))}</td>
                 <td class="col-nowrap">${fb ? '-' : esc(s.priority)}</td>
                 <td>${esc(s.id)}</td>
                 <td>${esc(s.name || '-')}${fb ? fixedPinHtml() : ''}</td>
                 <td>${esc(formatSceneNames(s))}</td>
                 <td>${needBindOf(s) ? esc(formatTags(s.tags)) : '-'}</td>
-                ${['viber', 'messenger'].includes(filters.platform) ? `<td>${fb ? '-' : (needBindOf(s) ? '是' : '否')}</td>` : ''}
+                ${showBind ? `<td>${fb ? '-' : (needBindOf(s) ? '是' : '否')}</td>` : ''}
                 <td>${esc(flow ? `${flow.name} (${flow.id})` : s.flowId)}</td>
                 <td>${formatEffectiveTime(s)}</td>
                 <td class="col-nowrap">${statusTag(s.status)}</td>
@@ -305,7 +317,7 @@ function render() {
                   ${fb ? '' : `<button class="link-btn link-btn-danger" type="button" onclick="deleteStrategy('${esc(s.id)}')">删除</button>`}
                 </td>
               </tr>`;
-            }).join('') : `<tr><td colspan="${['viber', 'messenger'].includes(filters.platform) ? 10 : 9}"><div class="table-empty">暂无数据</div></td></tr>`}
+            }).join('') : listEmptyRow(showBind ? 12 : 11, filters.platform)}
           </tbody>
         </table>
       </div>
@@ -314,12 +326,12 @@ function render() {
   refreshIcons();
 }
 
-function nextPriority() {
+function nextPriority(pl, platform, bot) {
   const same = DB.strategies.filter(s =>
     !isFallbackStrategy(s) &&
-    s.productLineId === filters.pl &&
-    s.botId === filters.bot &&
-    (!s.platform || s.platform === filters.platform)
+    s.productLineId === pl &&
+    s.botId === bot &&
+    (!s.platform || s.platform === platform)
   );
   if (!same.length) return 10;
   return Math.max(...same.map(s => s.priority)) + 10;
@@ -362,17 +374,20 @@ function openStrategyEdit(id) {
   dirty = false;
   fallbackDraft = 'no';
   const existing = id ? strategyById(id) : null;
+  const plat0 = filters.platform || defaultPlatform();
+  const pl0 = filters.pl || defaultProductLine();
+  const bot0 = filters.bot || defaultBot(pl0, plat0);
   const s = id ? clone(existing) : {
     id: '',
     name: '',
     sceneIds: [],
-    productLineId: filters.pl,
-    platform: filters.platform,
-    botId: filters.bot,
+    productLineId: pl0,
+    platform: plat0,
+    botId: bot0,
     protosTagIds: [],
     tags: [],
     flowId: '',
-    priority: nextPriority(),
+    priority: nextPriority(pl0, plat0, bot0),
     effectiveStart: '',
     effectiveEnd: '',
     status: 'active',
@@ -410,7 +425,7 @@ function openStrategyEdit(id) {
       <div class="field-hint">非必填，可多选；不选表示不限来源</div>
       <div id="scene-msel-host">${renderSceneSelect(s.productLineId, s.botId, s.platform)}</div>
     </div>
-    <div class="field" id="st-bind-field"${(['viber', 'messenger'].includes(s.platform) && !isFallback) ? '' : ' hidden'}>
+    <div class="field" id="st-bind-field"${(BIND_PLATFORMS.includes(s.platform) && !isFallback) ? '' : ' hidden'}>
       <label class="field-label">是否绑定<span class="req">*</span></label>
       <div class="field-hint">是：面向已绑定用户，需选择标签；否：面向未绑定用户，不选标签。命中「否」策略的用户完成绑定后，会重新走策略匹配</div>
       <div class="radio-group">
@@ -418,7 +433,7 @@ function openStrategyEdit(id) {
         <label><input type="radio" name="st-bind" value="no"${needBindOf(s) ? '' : ' checked'} onchange="onStBindChange(event)"> 否</label>
       </div>
     </div>
-    <div class="field" id="st-tags-field"${(['viber', 'messenger'].includes(s.platform) && !isFallback && !needBindOf(s)) ? ' hidden' : ''}>
+    <div class="field" id="st-tags-field"${(BIND_PLATFORMS.includes(s.platform) && !isFallback && !needBindOf(s)) ? ' hidden' : ''}>
       <label class="field-label">星灵标签 / Protos Tags<span class="req" id="st-tags-req"${isFallback ? ' hidden' : ''}>*</span></label>
       <div class="field-hint">默认 1 个标签下拉，可选后展示子标签；最多添加 10 个</div>
       <div id="protos-rows">${renderProtosRows()}</div>

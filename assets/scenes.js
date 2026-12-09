@@ -1,4 +1,4 @@
-/* 来源列表 / 编辑 */
+/* 来源列表 / 编辑（三平台统一：平台 / Bot 名称 / 来源链接；WhatsApp 来源名称兼作预填文案） */
 
 const PAGE_SIZE = 20;
 let page = 1;
@@ -7,14 +7,15 @@ let editingId = null;
 let dirty = false;
 
 if (!filters.pl) filters.pl = defaultProductLine();
-if (!filters.platform) filters.platform = defaultPlatform();
-if (!filters.bot) filters.bot = defaultBot(filters.pl, filters.platform);
+/* 平台默认空 → 列表提示「请先选择平台」；Bot 默认「全部」 */
+if (!filters.platform) { filters.bot = ''; filters.code = ''; filters.name = ''; }
+if (filters.bot && !botsByScope(filters.pl, filters.platform).some(b => b.id === filters.bot)) filters.bot = '';
 
-function msLink(botId, code) {
-  const bot = (DB.bots || []).find(b => b.id === botId);
-  const base = (bot?.msUrl || '').replace(/\/+$/, '') || (bot?.msPageId ? `https://m.me/${bot.msPageId}` : 'https://m.me/{Page ID}');
-  return `${base}?ref=${code || '{来源code}'}`;
-}
+const WA_NAME_HINT = '来源名称会作为预填文案展示给用户，用户发送后系统据此识别来源。请填写用户可见的自然语句（如 "Hi, I want VIP offers"），避免使用 "Hi" 等用户可能自行输入的短语。';
+const WA_NAME_LOCK_TIP = '该来源已被策略引用，修改会使已投放链接失效；如需更换文案，请新建来源';
+
+/* 兼容旧调用 */
+function msLink(botId, code) { return sceneLink('messenger', botId, code).url; }
 
 function copyText(text) {
   const done = () => showToast('已复制');
@@ -22,15 +23,38 @@ function copyText(text) {
   else done();
 }
 
+function linkCellHtml(s) {
+  const l = sceneLink(s.platform, s.botId, s.id, s.name);
+  if (!l.ok) return l.err === '-' ? '<span class="cell-muted">-</span>' : `<span class="cell-muted">${esc(l.err)}</span> <button class="link-btn" type="button" disabled>复制</button>`;
+  return `<span class="link-text link-clip" title="${esc(l.url)}">${esc(l.url)}</span> <button class="link-btn" type="button" data-link="${esc(l.url)}" onclick="copyText(this.dataset.link)">复制</button>`;
+}
+
 function updateSceneLink() {
   const plat = document.getElementById('sc-platform')?.value;
   const wrap = document.getElementById('sc-link-wrap');
   if (!wrap) return;
-  wrap.style.display = plat === 'messenger' ? '' : 'none';
+  wrap.style.display = ['messenger', 'viber', 'whatsapp'].includes(plat) ? '' : 'none';
   const code = (document.getElementById('sc-id')?.value || '').trim();
+  const name = (document.getElementById('sc-name')?.value || '').trim();
   const botId = document.getElementById('sc-bot')?.value;
+  const l = sceneLink(plat, botId, code, name);
   const el = document.getElementById('sc-link');
-  if (el) el.value = msLink(botId, code);
+  if (el) el.value = l.ok ? l.url : (l.err === '-' ? '' : l.err);
+  const cp = document.getElementById('sc-link-copy');
+  if (cp) cp.disabled = !l.ok;
+  const hint = document.getElementById('sc-link-hint');
+  if (hint) {
+    hint.textContent = plat === 'whatsapp' ? '系统生成：https://wa.me/{号码}?text={来源名称}，号码由系统按 Bot 自动获取；随来源名称实时更新'
+      : plat === 'viber' ? '系统生成：viber://pa?chatURI={URI}&context={来源 code}，URI 取系统已存的 Bot chatURI'
+      : '系统生成，投放到 Messenger 的入口链接；ref 即来源 code';
+  }
+  // 名称输入框：WA ≤60 + 常驻提示，其余 ≤30
+  const nameEl = document.getElementById('sc-name');
+  if (nameEl) nameEl.maxLength = plat === 'whatsapp' ? WA_LIMITS.sceneName : 30;
+  const nh = document.getElementById('sc-name-hint');
+  if (nh) nh.style.display = plat === 'whatsapp' ? '' : 'none';
+  const cnt = document.getElementById('sc-name-cnt');
+  if (cnt) cnt.textContent = ` ${name.length}/${plat === 'whatsapp' ? WA_LIMITS.sceneName : 30}`;
   if (plat === 'messenger' && code && !/^[A-Za-z0-9_-]{1,50}$/.test(code) && !document.getElementById('sc-id').disabled) {
     fieldError('err-id', '仅支持字母、数字、下划线、短横线');
   } else {
@@ -51,19 +75,21 @@ function applyQuery() {
 
 function onPlChange() {
   filters.pl = document.getElementById('f-pl').value;
-  filters.bot = defaultBot(filters.pl, filters.platform);
+  filters.bot = '';
   filters.code = '';
   filters.name = '';
-  document.getElementById('f-bot').innerHTML = botOptions(filters.pl, filters.bot, filters.platform);
+  document.getElementById('f-bot').innerHTML = listBotOptions(filters.pl, filters.platform, '');
   applyQuery();
 }
 
 function onPlatformChange() {
   filters.platform = document.getElementById('f-platform').value;
-  filters.bot = defaultBot(filters.pl, filters.platform);
+  filters.bot = '';
   filters.code = '';
   filters.name = '';
-  document.getElementById('f-bot').innerHTML = botOptions(filters.pl, filters.bot, filters.platform);
+  document.getElementById('f-bot').innerHTML = listBotOptions(filters.pl, filters.platform, '');
+  document.getElementById('f-code').value = '';
+  document.getElementById('f-name').value = '';
   applyQuery();
 }
 
@@ -72,26 +98,36 @@ function gotoPage(p) {
   render();
 }
 
+function scopeScenesList() {
+  if (!filters.platform) return [];
+  return scenesByScope(filters.pl, filters.bot, filters.platform).filter(s => s.platform === filters.platform);
+}
+
 function filteredScenes() {
-  return scenesByScope(filters.pl, filters.bot, filters.platform)
+  return scopeScenesList()
     .filter(s => {
       if (filters.code && s.id !== filters.code) return false;
       if (filters.name && s.id !== filters.name) return false;
       return true;
     })
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .sort((a, b) => (filters.bot ? 0 : cmpBotName(a, b)) || b.updatedAt.localeCompare(a.updatedAt));
 }
 
 function render() {
   const all = filteredScenes();
   const start = (page - 1) * PAGE_SIZE;
   const list = all.slice(start, start + PAGE_SIZE);
-  const scopeScenes = scenesByScope(filters.pl, filters.bot, filters.platform);
+  const scopeScenes = scopeScenesList();
+  const noPlat = !filters.platform;
+  const dis = noPlat ? 'disabled' : '';
+  const desc = filters.platform === 'messenger' ? '识别 m.me 链接 ref 入口'
+    : filters.platform === 'whatsapp' ? '识别 wa.me 链接预填文案（来源名称）入口'
+    : '识别 deeplink source 入口';
   document.getElementById('content').innerHTML = `
     <div class="page-header">
       <div>
         <h1 class="page-title">来源管理</h1>
-        <p class="page-desc">${filters.platform === 'messenger' ? '识别 m.me 链接 ref 入口' : '识别 deeplink source 入口'}，作为策略匹配的来源维度</p>
+        <p class="page-desc">${desc}，作为策略匹配的来源维度</p>
       </div>
       <div class="page-header-actions">
         <button class="btn btn-primary" type="button" onclick="openSceneEdit(null)">
@@ -107,22 +143,22 @@ function render() {
         </div>
         <div class="filter-item">
           <span class="filter-label">平台</span>
-          <select class="select" id="f-platform" onchange="onPlatformChange()">${platformOptions(filters.platform)}</select>
+          <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform)}</select>
         </div>
         <div class="filter-item">
           <span class="filter-label">Bot</span>
-          <select class="select" id="f-bot" onchange="applyQuery()">${botOptions(filters.pl, filters.bot, filters.platform)}</select>
+          <select class="select" id="f-bot" ${dis} onchange="applyQuery()">${listBotOptions(filters.pl, filters.platform, filters.bot)}</select>
         </div>
         <div class="filter-item">
           <span class="filter-label">来源 code</span>
-          <select class="select" id="f-code" onchange="applyQuery()">
+          <select class="select" id="f-code" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             ${scopeScenes.map(s => optionHtml(s.id, s.id, filters.code)).join('')}
           </select>
         </div>
         <div class="filter-item">
           <span class="filter-label">来源名称</span>
-          <select class="select" id="f-name" onchange="applyQuery()">
+          <select class="select" id="f-name" ${dis} onchange="applyQuery()">
             <option value="">全部</option>
             ${scopeScenes.map(s => optionHtml(s.id, s.name, filters.name)).join('')}
           </select>
@@ -138,9 +174,11 @@ function render() {
         <table class="table table-nowrap">
           <thead>
             <tr>
+              <th>平台</th>
+              <th>Bot 名称</th>
               <th>来源 code</th>
               <th>来源名称</th>
-              ${filters.platform === 'messenger' ? '<th>来源链接</th>' : ''}
+              <th>来源链接</th>
               <th>状态</th>
               <th class="col-ops">操作</th>
             </tr>
@@ -149,16 +187,18 @@ function render() {
             ${list.length ? list.map(s => {
               const refs = sceneRefCount(s.id);
               return `<tr>
+                <td>${esc(platformName(s.platform))}</td>
+                <td>${esc(botNameOf(s.botId))}</td>
                 <td>${esc(s.id)}</td>
-                <td>${esc(s.name)}</td>
-                ${filters.platform === 'messenger' ? `<td><span class="link-text">${esc(msLink(s.botId, s.id))}</span> <button class="link-btn" type="button" onclick="copyText('${esc(msLink(s.botId, s.id))}')">复制</button></td>` : ''}
+                <td>${esc(s.name)}${s.platform === 'whatsapp' ? '<div class="cell-sub">预填文案：用户点链接后预填在输入框</div>' : ''}</td>
+                <td>${linkCellHtml(s)}</td>
                 <td>${statusTag(s.status)}</td>
                 <td class="col-ops">
                   <button class="link-btn" type="button" onclick="openSceneEdit('${esc(s.id)}')">编辑</button>
                   <button class="link-btn link-btn-danger" type="button" ${refs ? 'disabled title="该来源被策略引用"' : ''} onclick="deleteScene('${esc(s.id)}')">删除</button>
                 </td>
               </tr>`;
-            }).join('') : `<tr><td colspan="${filters.platform === 'messenger' ? 5 : 4}"><div class="table-empty">暂无数据</div></td></tr>`}
+            }).join('') : listEmptyRow(7, filters.platform)}
           </tbody>
         </table>
       </div>
@@ -168,47 +208,53 @@ function render() {
 }
 
 function openSceneEdit(id) {
-  if (!filters.pl || !filters.bot) {
-    showToast('请先选择产品线与 Bot', 'err');
-    return;
-  }
   editingId = id;
   dirty = false;
+  const plat0 = filters.platform || defaultPlatform();
   const s = id ? clone(sceneById(id)) : {
-    id: '', name: '', productLineId: filters.pl, platform: filters.platform, botId: filters.bot,
+    id: '', name: '', productLineId: filters.pl || defaultProductLine(), platform: plat0,
+    botId: filters.bot || defaultBot(filters.pl || defaultProductLine(), plat0),
     status: 'active', remark: ''
   };
-  if (!s.platform) s.platform = filters.platform || defaultPlatform();
+  if (!s.platform) s.platform = plat0;
+  const isWa = s.platform === 'whatsapp';
+  const nameLocked = !!id && isWa && sceneRefCount(id) > 0;
+  const l = sceneLink(s.platform, s.botId, s.id, s.name);
   document.getElementById('sceneDrawerTitle').textContent = id ? '编辑来源' : '新建来源';
   document.getElementById('sceneDrawerBody').innerHTML = `
     <div class="field">
       <label class="field-label">产品线<span class="req">*</span></label>
-      <select class="select" id="sc-pl" onchange="onFormPlChange()">${productLineOptions(s.productLineId)}</select>
+      <select class="select" id="sc-pl" ${id ? 'disabled' : ''} onchange="onFormPlChange()">${productLineOptions(s.productLineId)}</select>
     </div>
     <div class="field">
       <label class="field-label">平台<span class="req">*</span></label>
-      <select class="select" id="sc-platform" onchange="onFormPlatformChange()">${platformOptions(s.platform)}</select>
+      <select class="select" id="sc-platform" ${id ? 'disabled' : ''} onchange="onFormPlatformChange()">${platformOptions(s.platform)}</select>
     </div>
     <div class="field">
       <label class="field-label">Bot<span class="req">*</span></label>
-      <select class="select" id="sc-bot" onchange="updateSceneLink()">${botOptions(s.productLineId, s.botId, s.platform)}</select>
+      <select class="select" id="sc-bot" ${id ? 'disabled' : ''} onchange="updateSceneLink()">${botOptions(s.productLineId, s.botId, s.platform)}</select>
     </div>
     <div class="field">
       <label class="field-label">来源 code<span class="req">*</span></label>
       <input class="input" id="sc-id" maxlength="50" ${id ? 'disabled' : ''} placeholder="请输入来源 code" value="${esc(s.id)}" oninput="updateSceneLink()" />
       <div class="field-error" id="err-id"></div>
     </div>
-    <div class="field" id="sc-link-wrap" style="${s.platform === 'messenger' ? '' : 'display:none'}">
+    <div class="field">
+      <label class="field-label">来源名称<span class="req">*</span><span class="counter" id="sc-name-cnt"></span></label>
+      <span class="${nameLocked ? 'sc-name-lock' : ''}" ${nameLocked ? `title="${esc(WA_NAME_LOCK_TIP)}"` : ''} style="display:block">
+        <input class="input" id="sc-name" maxlength="${isWa ? WA_LIMITS.sceneName : 30}" placeholder="请输入来源名称" value="${esc(s.name)}" ${nameLocked ? 'disabled' : ''} oninput="onSceneNameInput(this)" onpaste="setTimeout(() => onSceneNameInput(this))" />
+      </span>
+      <div class="field-error" id="err-name"></div>
+      <div class="field-hint" id="sc-name-hint" style="${isWa ? '' : 'display:none'}">${esc(WA_NAME_HINT)}</div>
+      ${nameLocked ? `<div class="field-hint">${esc(WA_NAME_LOCK_TIP)}</div>` : ''}
+    </div>
+    <div class="field" id="sc-link-wrap" style="${['messenger', 'viber', 'whatsapp'].includes(s.platform) ? '' : 'display:none'}">
       <label class="field-label">来源链接</label>
       <div style="display:flex;gap:8px">
-        <input class="input" id="sc-link" readonly value="${esc(msLink(s.botId, s.id))}" />
-        <button class="btn btn-outline" type="button" onclick="copyText(document.getElementById('sc-link').value)">复制</button>
+        <input class="input" id="sc-link" readonly value="${esc(l.ok ? l.url : (l.err === '-' ? '' : l.err))}" />
+        <button class="btn btn-outline" type="button" id="sc-link-copy" ${l.ok ? '' : 'disabled'} onclick="copyText(document.getElementById('sc-link').value)">复制</button>
       </div>
-      <div class="field-hint" style="font-size:12px;color:var(--text-3);margin-top:4px">系统生成，投放到 Messenger 的入口链接；ref 即来源 code</div>
-    </div>
-    <div class="field">
-      <label class="field-label">来源名称<span class="req">*</span></label>
-      <input class="input" id="sc-name" maxlength="30" placeholder="请输入来源名称" value="${esc(s.name)}" />
+      <div class="field-hint" id="sc-link-hint"></div>
     </div>
     <div class="field">
       <label class="field-label">状态<span class="req">*</span></label>
@@ -221,10 +267,19 @@ function openSceneEdit(id) {
       <label class="field-label">备注</label>
       <textarea class="textarea" id="sc-remark" maxlength="500" placeholder="请输入备注">${esc(s.remark || '')}</textarea>
     </div>`;
-  document.getElementById('sceneDrawerBody').addEventListener('input', () => { dirty = true; syncSaveBtn(); });
-  document.getElementById('sceneDrawerBody').addEventListener('change', () => { dirty = true; syncSaveBtn(); });
+  const body = document.getElementById('sceneDrawerBody');
+  body.oninput = () => { dirty = true; syncSaveBtn(); };
+  body.onchange = () => { dirty = true; syncSaveBtn(); };
+  updateSceneLink();
   syncSaveBtn();
   openDrawer('sceneDrawer');
+}
+
+/* 不允许换行（粘贴多行时去掉换行） */
+function onSceneNameInput(el) {
+  if (/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' ');
+  fieldError('err-name', '');
+  updateSceneLink();
 }
 
 function onFormPlChange() {
@@ -237,7 +292,6 @@ function onFormPlChange() {
 
 function onFormPlatformChange() {
   onFormPlChange();
-  updateSceneLink();
 }
 
 function readForm() {
@@ -257,9 +311,21 @@ function syncSaveBtn() {
   document.getElementById('sceneSaveBtn').disabled = !d.id || !d.name || !d.productLineId || !d.platform || !d.botId;
 }
 
+/* WhatsApp 来源名称校验（WA PRD 6.1.3） */
+function waSceneNameError(d) {
+  if (d.name.length > WA_LIMITS.sceneName) return `来源名称最多 ${WA_LIMITS.sceneName} 字符`;
+  if (/[\r\n]/.test(d.name)) return '来源名称不允许换行';
+  const dup = DB.scenes.some(s => s.platform === 'whatsapp' && s.productLineId === d.productLineId && s.botId === d.botId &&
+    s.id !== (editingId || d.id) && waNorm(s.name) === waNorm(d.name));
+  if (dup) return '该来源名称已存在';
+  if (waKeywordSet(getWaCfg(d.productLineId, d.botId)).has(waNorm(d.name))) return '来源名称不能与关键词相同';
+  return '';
+}
+
 function saveScene() {
   const d = readForm();
   fieldError('err-id', '');
+  fieldError('err-name', '');
   if (!editingId) {
     if (d.platform === 'messenger') {
       if (!/^[A-Za-z0-9_-]{1,50}$/.test(d.id)) {
@@ -275,9 +341,18 @@ function saveScene() {
       return;
     }
   }
+  if (d.platform !== 'whatsapp' && d.name.length > 30) {
+    fieldError('err-name', '来源名称最多 30 字符');
+    return;
+  }
+  if (d.platform === 'whatsapp') {
+    const e = waSceneNameError(d);
+    if (e) { fieldError('err-name', e); return; }
+  }
   if (editingId) {
     const cur = sceneById(editingId);
-    Object.assign(cur, d, { id: editingId, updatedAt: nowTs() });
+    const keep = { productLineId: cur.productLineId, platform: cur.platform, botId: cur.botId };
+    Object.assign(cur, d, keep, { id: editingId, updatedAt: nowTs() });
     delete cur.entryFlowId;
     delete cur.useStrategy;
     delete cur.effectiveStart;

@@ -1,37 +1,69 @@
-/* Messenger Bot 配置：底部菜单（Persistent Menu）+ 键盘与文字处理，按 产品线 + Bot（平台固定 Messenger） */
+/* IM Bot 配置（WA PRD 6.4）：选 产品线 + 平台（messenger / whatsapp，默认空）+ Bot，按平台显示配置项；无草稿，发布后生效 */
 
 const MS_PLATFORM = 'messenger';
-let filters = readQueryFilters(['pl', 'bot']);
+const CFG_PLATFORMS = ['messenger', 'whatsapp'];
+let filters = readQueryFilters(['pl', 'platform', 'bot']);
 let cfg = null;
 let sim = '';
 let dirty = false;
+let kwError = '';
 
 if (!filters.pl) filters.pl = defaultProductLine();
-if (!filters.bot || !botsByScope(filters.pl, MS_PLATFORM).some(b => b.id === filters.bot)) filters.bot = defaultBot(filters.pl, MS_PLATFORM);
+if (!CFG_PLATFORMS.includes(filters.platform)) filters.platform = '';
+if (!filters.platform) filters.bot = '';
+else if (!filters.bot || !botsByScope(filters.pl, filters.platform).some(b => b.id === filters.bot)) filters.bot = defaultBot(filters.pl, filters.platform);
+
+function isWaCfg() { return filters.platform === 'whatsapp'; }
 
 function loadCfg() {
-  cfg = filters.bot ? getMsCfg(filters.pl, filters.bot) : null;
+  cfg = filters.platform && filters.bot ? (isWaCfg() ? getWaCfg(filters.pl, filters.bot) : getMsCfg(filters.pl, filters.bot)) : null;
   dirty = false;
   sim = '';
+  kwError = '';
 }
 
-function onPl() {
-  filters.pl = document.getElementById('f-pl').value;
-  filters.bot = defaultBot(filters.pl, MS_PLATFORM);
+async function confirmLeave() {
+  if (!dirty) return true;
+  return confirmModal({ title: '当前修改未发布，确认离开？', confirmText: '确认离开', danger: false });
+}
+
+async function onPl() {
+  const v = document.getElementById('f-pl').value;
+  if (!await confirmLeave()) { render(); return; }
+  filters.pl = v;
+  filters.bot = filters.platform ? defaultBot(filters.pl, filters.platform) : '';
   writeQueryFilters(filters);
   loadCfg();
   render();
 }
 
-function onBot() {
-  filters.bot = document.getElementById('f-bot').value;
+async function onPlatform() {
+  const v = document.getElementById('f-platform').value;
+  if (!await confirmLeave()) { render(); return; }
+  filters.platform = v;
+  filters.bot = v ? defaultBot(filters.pl, v) : '';
   writeQueryFilters(filters);
   loadCfg();
   render();
+}
+
+async function onBot() {
+  const v = document.getElementById('f-bot').value;
+  if (!await confirmLeave()) { render(); return; }
+  filters.bot = v;
+  writeQueryFilters(filters);
+  loadCfg();
+  render();
+}
+
+function timeoutError(v) {
+  const n = Number(v);
+  return (String(v).trim() === '' || !Number.isInteger(n) || n < 5 || n > 120) ? '请输入 5~120 的整数' : '';
 }
 
 /* ---------- 校验 ---------- */
 function validate(c) {
+  if (isWaCfg()) return waValidate(c);
   const errs = [];
   const L = MS_LIMITS;
   if (c.items.length > L.menuItems) errs.push(`菜单最多 ${L.menuItems} 项`);
@@ -48,6 +80,7 @@ function validate(c) {
   if (!c.endText.trim()) errs.push('请填写结束会话文案');
   else if (c.endText.length > L.menuTitle) errs.push(`结束会话文案最多 ${L.menuTitle} 字符`);
   { const e = endActionError(c.endAction); if (e) errs.push(e); }
+  { const e = timeoutError(c.supportTimeout); if (e) errs.push(`客服超时时长：${e}`); }
   if (c.composerShown && !c.boundToSupport) {
     if (!c.promptText.trim()) errs.push('请填写询问消息');
     else if (c.promptText.length > 200) errs.push('询问消息最多 200 字符');
@@ -59,7 +92,7 @@ function validate(c) {
 
 /* ---------- 数据操作 ---------- */
 function flowsOfBot() {
-  return DB.flows.filter(f => f.platform === MS_PLATFORM && f.productLineId === filters.pl && f.botId === filters.bot);
+  return DB.flows.filter(f => f.platform === (filters.platform || MS_PLATFORM) && f.productLineId === filters.pl && f.botId === filters.bot && f.type !== 'system');
 }
 
 function touch() { dirty = true; renderPreview(); renderErrors(); }
@@ -68,7 +101,14 @@ function setField(k, v) { cfg[k] = v; dirty = true; render(); }
 
 function setText(k, v) { cfg[k] = v; touch(); updateCounters(); }
 
+function setTimeoutVal(v) {
+  cfg.supportTimeout = v === '' ? '' : Number(v);
+  fieldError('err-timeout', timeoutError(v));
+  touch();
+}
+
 function setItem(i, k, v, rerender) {
+  if (isWaCfg()) return waSetItem(i, k, v, rerender);
   const it = cfg.items[i];
   it[k] = v;
   if (k === 'action') { it.flowId = ''; it.pageId = ''; it.eventType = ''; it.url = ''; }
@@ -78,6 +118,7 @@ function setItem(i, k, v, rerender) {
 }
 
 function addItem() {
+  if (isWaCfg()) return waAddItem();
   if (cfg.items.length >= MS_LIMITS.menuItems) { showToast(`最多 ${MS_LIMITS.menuItems} 项`, 'err'); return; }
   cfg.items.push({ id: nextId('mi'), title: '', action: 'Event', flowId: '', pageId: '', eventType: '', url: '' });
   dirty = true;
@@ -104,11 +145,12 @@ function onEnd(idx, k, v, keep) {
 function setSim(v) { sim = v; renderPreview(); }
 
 async function resetCfg() {
-  const pub = getMsCfgPub(filters.pl, filters.bot);
+  const pub = isWaCfg() ? getWaCfgPub(filters.pl, filters.bot) : getMsCfgPub(filters.pl, filters.bot);
   const ok = await confirmModal({ title: '确认重置？', message: pub ? '将恢复为已发布版本，当前修改会丢失' : '尚未发布过，将恢复为默认配置，当前修改会丢失', confirmText: '确认重置', danger: false });
   if (!ok) return;
-  cfg = getMsCfg(filters.pl, filters.bot);
+  cfg = isWaCfg() ? getWaCfg(filters.pl, filters.bot) : getMsCfg(filters.pl, filters.bot);
   dirty = false;
+  kwError = '';
   showToast('已重置');
   render();
 }
@@ -116,6 +158,15 @@ async function resetCfg() {
 async function publishCfg() {
   const errs = validate(cfg);
   if (errs.length) { showToast('请先修正校验项', 'err'); return; }
+  if (isWaCfg()) {
+    const ok = await confirmModal({ title: '确认发布？', message: 'WhatsApp 配置只保存在系统内，发布后立即生效，不调用 Meta 接口；将记录操作日志。', confirmText: '确认发布', danger: false });
+    if (!ok) return;
+    publishWaCfg(filters.pl, filters.bot, cfg);
+    dirty = false;
+    showToast('发布成功，已生效');
+    render();
+    return;
+  }
   const ok = await confirmModal({ title: '确认发布到 Messenger？', message: '将同步底部菜单和键盘默认状态（Page 级设置），最长 24 小时生效；系统会确保 Get Started 已开启。', confirmText: '确认发布', danger: false });
   if (!ok) return;
   const btn = document.getElementById('ms-publish');
@@ -160,6 +211,7 @@ function itemRows() {
 }
 
 function updateCounters() {
+  if (isWaCfg()) return waUpdateCounters();
   cfg.items.forEach((it, i) => { const e = document.getElementById(`mc-cnt-${i}`); if (e) e.textContent = `${it.title.length}/${MS_LIMITS.menuTitle}`; });
   const set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
   set('mc-end-cnt', `${cfg.endText.length}/${MS_LIMITS.menuTitle}`);
@@ -178,6 +230,7 @@ function renderErrors() {
 function renderPreview() {
   const host = document.getElementById('mc-preview');
   if (!host) return;
+  if (isWaCfg()) { host.innerHTML = waPreviewHtml(); return; }
   const menuTitles = sim === 'support' ? [`<b class="ms-end">${esc(cfg.endText || '结束会话')}</b>`] : cfg.items.map(i => esc(i.title || '未命名'));
   const composerOn = cfg.composerShown || !!sim;
   const state = sim === 'ask' ? '键盘已显示（用户打字后，机器人先询问；点按钮才转人工）'
@@ -204,29 +257,43 @@ function radio(name, val, label, onchange, checked) {
   return `<label><input type="radio" name="${name}" ${checked ? 'checked' : ''} onchange="${onchange}"> ${label}</label>`;
 }
 
-function render() {
-  const bots = botsByScope(filters.pl, MS_PLATFORM);
-  const pub = cfg ? getMsCfgPub(filters.pl, filters.bot) : null;
-  const showBound = cfg && cfg.composerShown;
-  const showPrompt = showBound && !cfg.boundToSupport;
-  document.getElementById('content').innerHTML = `
+function headerHtml() {
+  const wa = isWaCfg();
+  const pub = cfg ? (wa ? getWaCfgPub(filters.pl, filters.bot) : getMsCfgPub(filters.pl, filters.bot)) : null;
+  const desc = !filters.platform ? '合并 Messenger 与 WhatsApp 的 Bot 级配置；先选择平台和 Bot，页面只显示该平台的配置项'
+    : wa ? '按 Bot 配置 WhatsApp 菜单（列表消息）、关键词、系统自动追加的文案、客服与分享手机号；对该 Bot 下所有对话流生效，发布后立即生效'
+    : '按 Bot 配置底部菜单（Persistent Menu）、键盘默认状态和用户发文字的处理；对该 Bot 下所有对话流生效';
+  return `
     <div class="page-header">
       <div>
-        <h1 class="page-title">Messenger Bot 配置</h1>
-        <p class="page-desc">按 Bot 配置底部菜单（Persistent Menu）、键盘默认状态和用户发文字的处理；对该 Bot 下所有对话流生效</p>
+        <h1 class="page-title">IM Bot 配置</h1>
+        <p class="page-desc">${desc}</p>
       </div>
       <div class="page-header-actions">
         <button class="btn btn-outline" type="button" onclick="resetCfg()" ${cfg ? '' : 'disabled'}>重置</button>
-        <button class="btn btn-primary" type="button" id="ms-publish" onclick="publishCfg()" ${cfg ? '' : 'disabled'}>发布到 Messenger</button>
+        <button class="btn btn-primary" type="button" id="ms-publish" onclick="publishCfg()" ${cfg ? '' : 'disabled'}>${wa || !filters.platform ? '发布' : '发布到 Messenger'}</button>
       </div>
     </div>
     <section class="card filter-card">
       <div class="filter-row">
         <div class="filter-item"><span class="filter-label">产品线</span><select class="select" id="f-pl" onchange="onPl()">${productLineOptions(filters.pl)}</select></div>
-        <div class="filter-item"><span class="filter-label">Bot</span><select class="select" id="f-bot" onchange="onBot()">${botOptions(filters.pl, filters.bot, MS_PLATFORM)}</select></div>
-        <div class="filter-item"><span class="filter-label">状态</span>${pub ? `<span class="tag tag-success">已发布 ${esc(pub.publishedAt || '')}</span>${dirty ? '<span class="tag" style="margin-left:6px">有未发布修改</span>' : ''}` : '<span class="tag">未发布</span>'}</div>
+        <div class="filter-item"><span class="filter-label">平台</span><select class="select" id="f-platform" onchange="onPlatform()"><option value="">请选择平台</option>${CFG_PLATFORMS.map(x => optionHtml(x, x, filters.platform)).join('')}</select></div>
+        <div class="filter-item"><span class="filter-label">Bot</span><select class="select" id="f-bot" ${filters.platform ? '' : 'disabled'} onchange="onBot()">${filters.platform ? botOptions(filters.pl, filters.bot, filters.platform) : '<option value="">请选择 Bot</option>'}</select></div>
+        <div class="filter-item"><span class="filter-label">状态</span>${!cfg ? '<span class="tag">-</span>' : pub ? `<span class="tag tag-success">已发布 ${esc(pub.publishedAt || '')}</span>${dirty ? '<span class="tag" style="margin-left:6px">有未发布修改</span>' : ''}` : '<span class="tag">未发布</span>'}</div>
       </div>
-    </section>
+    </section>`;
+}
+
+function render() {
+  if (!filters.platform) {
+    document.getElementById('content').innerHTML = headerHtml() + '<section class="card" style="margin-top:16px"><div class="table-empty">请先选择平台</div></section>';
+    refreshIcons();
+    return;
+  }
+  if (isWaCfg()) { renderWa(); return; }
+  const showBound = cfg && cfg.composerShown;
+  const showPrompt = showBound && !cfg.boundToSupport;
+  document.getElementById('content').innerHTML = `${headerHtml()}
     ${!cfg ? '<section class="card"><div class="table-empty">该产品线下没有开通 Messenger 的 Bot</div></section>' : `
     <div class="mc-grid">
       <div class="mc-main">
@@ -244,6 +311,12 @@ function render() {
             </div>
             <div class="field-hint">仅在用户处于客服会话时显示，且只有这一项；会话结束后恢复上面的底部菜单。用户点击后关闭客服会话、恢复菜单和键盘，再进入下面选择的对话流（必填，只能选对话流）。它不是主菜单里的菜单项。</div>
           </div>
+          <div class="field">
+            <label class="field-label">客服超时时长（分钟）<span class="req">*</span></label>
+            <input class="input" id="mc-timeout" type="number" min="5" max="120" step="1" style="max-width:160px" value="${esc(cfg.supportTimeout)}" oninput="setTimeoutVal(this.value)" />
+            <div class="field-error" id="err-timeout">${esc(timeoutError(cfg.supportTimeout))}</div>
+            <div class="field-hint">超时自动结束客服会话：最后一条消息（用户或坐席）后 N 分钟无新消息，自动关闭会话、通知 Sobot、进入上面的「结束后进入对话流」；替代原固定 10 分钟。默认 20，范围 5~120。</div>
+          </div>
         </section>
         <section class="card" style="margin-top:16px">
           <h4 class="card-title">键盘与文字处理</h4>
@@ -254,7 +327,7 @@ function render() {
             <div class="field-hint">开：用户随时可以在输入框打字。<br>关：输入框默认隐藏，用户只能点菜单和按钮；点「开启客服」或「分享手机号」后才临时显示，结束后自动隐藏。</div>
           </div>
           ${showBound ? `<div class="field">
-            <label class="field-label">已绑定用户在没有客服会话时打字</label>
+            <label class="field-label">直接转客服</label>
             <div class="radio-group">${radio('mc-bound', 1, '直接转人工客服', 'setField(\'boundToSupport\', true)', cfg.boundToSupport)}${radio('mc-bound', 0, '先询问，用户确认后再转', 'setField(\'boundToSupport\', false)', !cfg.boundToSupport)}</div>
             <div class="field-hint">直接转：用户一打字就开启客服会话，打的字作为第一条消息发给客服。<br>先询问：机器人先回复下面的「询问消息」，用户点击「转接按钮」才转人工，避免随手打字就占用客服。<br>未绑定的用户不受此影响，打字后按策略匹配进入未绑定对话流。</div>
           </div>` : ''}
@@ -279,6 +352,7 @@ function render() {
 
 document.addEventListener('DOMContentLoaded', () => {
   initShell('msconfig');
+  writeQueryFilters(filters);
   loadCfg();
   render();
 });

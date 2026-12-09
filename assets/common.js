@@ -17,7 +17,7 @@ const IM_NAV = [
       { key: 'scenes', label: '来源管理', href: 'scenes.html' },
       { key: 'strategies', label: '策略管理', href: 'strategies.html' },
       { key: 'flows', label: '对话流', href: 'flows.html' },
-      { key: 'msconfig', label: 'Messenger Bot 配置', href: 'messenger-config.html' }
+      { key: 'msconfig', label: 'IM Bot 配置', href: 'messenger-config.html' }
     ]
   }
 ];

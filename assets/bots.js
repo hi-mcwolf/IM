@@ -344,7 +344,9 @@ function openBotEdit(id) {
       <input class="input" id="be-msurl" placeholder="不填则使用 https://m.me/{Page ID}" value="${esc(bot.msUrl || '')}" oninput="onBeUrl()" />
       <div class="field-error" id="be-msurl-err"></div>
       <div class="field-hint">Messenger 来源链接的前缀，生成 <code>{地址}?ref={来源 code}</code>；不填时使用 Page ID（https://m.me/{Page ID}）；示例 https://m.me/BingoPlusBot</div>
-    </div>` : '<div class="field-hint">该 Bot 未开通 Messenger，无需配置 m.me 地址</div>'}`;
+    </div>` : '<div class="field-hint">该 Bot 未开通 Messenger，无需配置 m.me 地址</div>'}
+    ${(bot.platforms || []).includes('vb') ? `<div class="field"><label class="field-label">Viber chatURI（系统已存）</label><input class="input" value="${esc(bot.vbUri || '')}" disabled /><div class="field-hint">Viber 来源链接 viber://pa?chatURI={URI}&amp;context={来源 code} 使用此值</div></div>` : ''}
+    ${(bot.platforms || []).includes('wa') ? `<div class="field"><label class="field-label">WhatsApp 号码（系统按 Bot 自动获取）</label><input class="input" value="${esc(bot.waPhone || '号码获取失败，请稍后重试')}" disabled /><div class="field-hint">WhatsApp 来源链接 https://wa.me/{号码}?text={来源名称} 使用此号码（去掉 + 号）</div></div>` : ''}`;
   openDrawer('be-drawer');
   refreshIcons();
 }
