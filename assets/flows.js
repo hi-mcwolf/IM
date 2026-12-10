@@ -23,6 +23,9 @@ function applyQuery() {
 
 function onPlChange() {
   filters.pl = document.getElementById('f-pl').value;
+  filters.platform = pickPlatform(filters.pl, filters.platform, true);
+  document.getElementById('f-platform').innerHTML = listPlatformOptions(filters.platform, filters.pl);
+  document.getElementById('f-bot').disabled = !filters.platform;
   filters.bot = '';
   filters.flowId = '';
   filters.flowName = '';
@@ -99,7 +102,7 @@ function render() {
         </div>
         <div class="filter-item">
           <span class="filter-label">平台</span>
-          <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform)}</select>
+          <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform, filters.pl)}</select>
         </div>
         <div class="filter-item">
           <span class="filter-label">Bot</span>

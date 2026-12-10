@@ -31,6 +31,7 @@ async function onPl() {
   const v = document.getElementById('f-pl').value;
   if (!await confirmLeave()) { render(); return; }
   filters.pl = v;
+  if (filters.platform && !botsByScope(v, filters.platform).length) filters.platform = '';
   filters.bot = filters.platform ? defaultBot(filters.pl, filters.platform) : '';
   writeQueryFilters(filters);
   loadCfg();
@@ -277,7 +278,7 @@ function headerHtml() {
     <section class="card filter-card">
       <div class="filter-row">
         <div class="filter-item"><span class="filter-label">产品线</span><select class="select" id="f-pl" onchange="onPl()">${productLineOptions(filters.pl)}</select></div>
-        <div class="filter-item"><span class="filter-label">平台</span><select class="select" id="f-platform" onchange="onPlatform()"><option value="">请选择平台</option>${CFG_PLATFORMS.map(x => optionHtml(x, x, filters.platform)).join('')}</select></div>
+        <div class="filter-item"><span class="filter-label">平台</span><select class="select" id="f-platform" onchange="onPlatform()"><option value="">请选择平台</option>${CFG_PLATFORMS.filter(x => botsByScope(filters.pl, x).length).map(x => optionHtml(x, x, filters.platform)).join('')}</select></div>
         <div class="filter-item"><span class="filter-label">Bot</span><select class="select" id="f-bot" ${filters.platform ? '' : 'disabled'} onchange="onBot()">${filters.platform ? botOptions(filters.pl, filters.bot, filters.platform) : '<option value="">请选择 Bot</option>'}</select></div>
         <div class="filter-item"><span class="filter-label">状态</span>${!cfg ? '<span class="tag">-</span>' : pub ? `<span class="tag tag-success">已发布 ${esc(pub.publishedAt || '')}</span>${dirty ? '<span class="tag" style="margin-left:6px">有未发布修改</span>' : ''}` : '<span class="tag">未发布</span>'}</div>
       </div>

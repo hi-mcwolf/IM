@@ -407,6 +407,7 @@ function onEditorPlChange() {
   if (!isNew) return;
   dirty = true;
   draft.productLineId = document.getElementById('f-pl').value;
+  draft.platform = pickPlatform(draft.productLineId, draft.platform || defaultPlatform(), false);
   draft.botId = defaultBot(draft.productLineId, draft.platform);
   const menus = menusByScope(draft.productLineId, draft.botId, draft.platform);
   draft.mainMenuId = menus[0]?.id || '';
@@ -664,7 +665,7 @@ function renderEditor() {
       </div>
       <div class="field">
         <label class="field-label">平台<span class="req">*</span></label>
-        <select class="select" id="f-platform" ${scopeLocked ? 'disabled' : ''} onchange="onEditorPlatformChange()">${platformOptions(draft.platform || defaultPlatform())}</select>
+        <select class="select" id="f-platform" ${scopeLocked ? 'disabled' : ''} onchange="onEditorPlatformChange()">${platformOptions(draft.platform || defaultPlatform(), draft.productLineId)}</select>
       </div>
       <div class="field">
         <label class="field-label">Bot<span class="req">*</span></label>

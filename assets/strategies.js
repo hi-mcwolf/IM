@@ -33,6 +33,9 @@ function applyQuery() {
 
 function onPlChange() {
   filters.pl = document.getElementById('f-pl').value;
+  filters.platform = pickPlatform(filters.pl, filters.platform, true);
+  document.getElementById('f-platform').innerHTML = listPlatformOptions(filters.platform, filters.pl);
+  document.getElementById('f-bot').disabled = !filters.platform;
   filters.bot = '';
   filters.strategyId = '';
   filters.strategyName = '';
@@ -229,7 +232,7 @@ function render() {
         </div>
         <div class="filter-item">
           <span class="filter-label">平台</span>
-          <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform)}</select>
+          <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform, filters.pl)}</select>
         </div>
         <div class="filter-item">
           <span class="filter-label">Bot</span>
@@ -409,7 +412,7 @@ function openStrategyEdit(id) {
     </div>
     <div class="field">
       <label class="field-label">平台<span class="req">*</span></label>
-      <select class="select" id="st-platform" ${scopeLocked ? 'disabled' : ''} onchange="onStPlatformChange()">${platformOptions(s.platform)}</select>
+      <select class="select" id="st-platform" ${scopeLocked ? 'disabled' : ''} onchange="onStPlatformChange()">${platformOptions(s.platform, s.productLineId)}</select>
     </div>
     <div class="field">
       <label class="field-label">Bot<span class="req">*</span></label>
@@ -705,7 +708,8 @@ function toggleProtosChild(idx, childId) {
 
 function onStPlChange() {
   const pl = document.getElementById('st-pl').value;
-  const platform = document.getElementById('st-platform').value;
+  const platform = pickPlatform(pl, document.getElementById('st-platform').value, false);
+  document.getElementById('st-platform').innerHTML = platformOptions(platform, pl);
   const bot = defaultBot(pl, platform);
   document.getElementById('st-bot').innerHTML = botOptions(pl, bot, platform);
   onStBotChange();

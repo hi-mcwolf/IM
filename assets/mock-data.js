@@ -962,8 +962,16 @@ function productLineOptions(selected) {
   return PRODUCT_LINES.map(p => optionHtml(p.id, p.name, selected)).join('');
 }
 
-function platformOptions(selected) {
-  return PLATFORMS.map(p => optionHtml(p.id, p.name, selected)).join('');
+/* 产品线 → 平台 → Bot 联动：平台只列出该产品线下有 Bot 的平台 */
+function platformsByPl(pl) {
+  return PLATFORMS.filter(p => !pl || botsByScope(pl, p.id).length);
+}
+function pickPlatform(pl, cur, allowEmpty) {
+  const ids = platformsByPl(pl).map(p => p.id);
+  return ids.includes(cur) ? cur : (allowEmpty ? '' : (ids[0] || ''));
+}
+function platformOptions(selected, pl) {
+  return platformsByPl(pl).map(p => optionHtml(p.id, p.name, selected)).join('');
 }
 
 function botOptions(pl, selected, platform) {
@@ -1105,8 +1113,8 @@ function sceneLink(platform, botId, code, name) {
 function cmpBotName(a, b) { return botNameOf(a.botId).localeCompare(botNameOf(b.botId)); }
 
 /* 列表页筛选（WA PRD 6.1.2 / 6.2.2）：平台默认空；Bot 选平台后可用，默认「全部」 */
-function listPlatformOptions(selected) {
-  return `<option value=""${selected ? '' : ' selected'}>请选择平台</option>` + platformOptions(selected);
+function listPlatformOptions(selected, pl) {
+  return `<option value=""${selected ? '' : ' selected'}>请选择平台</option>` + platformOptions(selected, pl);
 }
 function listBotOptions(pl, platform, selected) {
   if (!platform) return '<option value="">全部</option>';
