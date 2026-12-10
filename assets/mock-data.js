@@ -1,6 +1,6 @@
 /* IM Bot 用户分层 v0.4 — 内存 + sessionStorage mock */
 
-const STORE_KEY = 'im-bot-layering-v28-wa';
+const STORE_KEY = 'im-bot-layering-v29-wa';
 
 const PRODUCT_LINES = [
   { id: 'digiplus', name: 'digiplus' },
@@ -519,7 +519,8 @@ const SEED = {
           cardButtons: [
             makeBtn('wab_1', 'View Promotions', 'Page', { pageId: 'wa_carousel', desc: 'This week\'s VIP offers', sort: 1 }),
             makeBtn('wab_2', 'Deposit', 'Page', { pageId: 'wa_deposit', desc: 'Top up your wallet', sort: 2 }),
-            makeBtn('wab_3', 'Chat with Agent', 'Event', { eventType: 'Support', sort: 3 })
+            makeBtn('wab_3', 'Chat with Agent', 'Event', { eventType: 'Support', sort: 3 }),
+            makeBtn('wab_3m', 'Menu', 'Event', { eventType: 'OpenMenu', desc: 'See all options', sort: 4 })
           ]
         }),
         makePage('wa_card', 'VIP 单卡', '列表', {
@@ -590,7 +591,7 @@ const SEED = {
       status: 'published',
       mainMenuId: '',
       firstPageId: 'wao_home',
-      remark: '未配置菜单的 Bot，用于对照（无菜单按钮、打开菜单不可选）',
+      remark: '未配置菜单的 Bot，用于对照（打开菜单不可选）',
       updatedAt: '2026-12-07 10:00:00',
       pages: [
         makePage('wao_home', '欢迎页', '首页', {

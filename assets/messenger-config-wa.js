@@ -60,8 +60,6 @@ function waValidate(c) {
     if (it.action === 'Event' && !it.eventType) errs.push(`${n}：请选择事件`);
   });
   if (has) {
-    if (!c.menuBtn.trim()) errs.push('请填写菜单按钮文案');
-    else if (c.menuBtn.length > L.btnTitle) errs.push(`菜单按钮文案最多 ${L.btnTitle} 字符`);
     if (c.keywords.length > L.keywords) errs.push(`关键词最多 ${L.keywords} 个`);
     c.keywords.forEach((k, i) => { const e = waKeywordError(k, c.keywords, i); if (e) errs.push(`关键词「${k}」：${e}`); });
   }
@@ -126,7 +124,7 @@ function waUpdateCounters() {
     set(`wm-t-${i}`, `${it.title.length}/${WA_LIMITS.menuTitle}`);
     set(`wm-d-${i}`, `${(it.desc || '').length}/${WA_LIMITS.menuDesc}`);
   });
-  [['menuBody', WA_LIMITS.menuBody], ['menuBtn', WA_LIMITS.btnTitle], ['listBtn', WA_LIMITS.listBtn], ['urlTip', WA_LIMITS.urlTip],
+  [['menuBody', WA_LIMITS.menuBody], ['listBtn', WA_LIMITS.listBtn], ['urlTip', WA_LIMITS.urlTip],
     ['askMsg', WA_LIMITS.askMsg], ['transferBtn', WA_LIMITS.btnTitle], ['joinMsg', WA_LIMITS.joinMsg], ['endBtn', WA_LIMITS.btnTitle],
     ['sharePrompt', WA_LIMITS.shareText], ['nonPhTip', WA_LIMITS.shareText], ['retryTip', WA_LIMITS.shareText]].forEach(([k, max]) => {
     set(`wc-${k}`, ` ${(cfg[k] || '').length}/${max}`);
@@ -148,7 +146,7 @@ function waTargetHtml(it, i) {
 }
 
 function waItemRows() {
-  if (!cfg.items.length) return '<div class="table-empty" style="padding:12px">暂无菜单项（未配置菜单：不追加菜单按钮，关键词不生效，「打开菜单」事件不可选）</div>';
+  if (!cfg.items.length) return '<div class="table-empty" style="padding:12px">暂无菜单项（未配置菜单：关键词不生效，「打开菜单」事件不可选）</div>';
   return cfg.items.map((it, i) => `
     <div class="mc-item wa-mc-item" data-id="${esc(it.id)}">
       <div class="mc-item-no"><span class="drag-handle" title="拖动排序">⋮⋮</span>${i + 1}</div>
@@ -191,13 +189,12 @@ function renderWa() {
         <div id="mc-errs"></div>
         <section class="card">
           <h4 class="card-title">菜单</h4>
-          <div class="field-hint" style="margin-bottom:10px">WhatsApp 没有常驻菜单。这里配置的菜单以「列表消息」发送：用户点页面上自动追加的「菜单按钮」或发送关键词时收到。对所有用户、所有对话流相同；点击只做固定路由，不重新匹配策略。最多 ${WA_LIMITS.menuItems} 项，不支持 URL（需要链接时指向一个 URL 页面）。</div>
+          <div class="field-hint" style="margin-bottom:10px">WhatsApp 没有常驻菜单。这里配置的菜单以「列表消息」发送：用户点页面中事件为「打开菜单」的按钮或发送关键词时收到。对所有用户、所有对话流相同；点击只做固定路由，不重新匹配策略。最多 ${WA_LIMITS.menuItems} 项，不支持 URL（需要链接时指向一个 URL 页面）。</div>
           ${has ? waTextField('menuBody', '菜单正文', '菜单列表上方的文字（平台要求列表必须有正文）', { max: WA_LIMITS.menuBody, area: true, req: true }) : ''}
           <label class="field-label">菜单项<span class="counter">${cfg.items.length}/${WA_LIMITS.menuItems}，可拖动或上移 / 下移排序</span></label>
           <div class="mc-list" id="wa-menu-list">${waItemRows()}</div>
           <button class="btn btn-outline" type="button" onclick="addItem()" ${cfg.items.length >= WA_LIMITS.menuItems ? 'disabled' : ''}>添加菜单项</button>
           ${has ? `<div style="margin-top:16px">
-          ${waTextField('menuBtn', '菜单按钮文案', '自动追加在页面按钮最后，最多 20 字符。纯文本页运营按钮 >2 时整页转列表；单卡页按钮已满 3 个、轮播页、URL 页不追加。', { max: WA_LIMITS.btnTitle, req: true, w: 240 })}
           <div class="field">
             <label class="field-label">关键词<span class="counter">${cfg.keywords.length}/${WA_LIMITS.keywords}</span></label>
             <div class="wa-tags">${cfg.keywords.map((k, i) => `<span class="msel-tag"><span class="msel-tag-text">${esc(k)}</span><button type="button" class="msel-tag-remove" onclick="waDelKeyword(${i})">×</button></span>`).join('')}
@@ -217,7 +214,7 @@ function renderWa() {
           <div class="field">
             <label class="field-label">直接转客服</label>
             <div class="radio-group">${radio('wa-bound', 1, '直接转人工客服', 'setField(\'boundToSupport\', true)', cfg.boundToSupport)}${radio('wa-bound', 0, '先询问，用户确认后再转', 'setField(\'boundToSupport\', false)', !cfg.boundToSupport)}</div>
-            <div class="field-hint">直接转：用户一打字就开启客服会话，打的字作为第一条消息发给客服。<br>先询问：机器人先回复下面的「询问消息」+ 转接按钮（配置了菜单时再带菜单按钮），用户点击转接按钮才转人工。<br>未绑定用户打字按无来源走策略匹配；与来源名称、关键词一致的消息优先按来源 / 菜单处理。WhatsApp 输入框始终显示，此项始终生效。</div>
+            <div class="field-hint">直接转：用户一打字就开启客服会话，打的字作为第一条消息发给客服。<br>先询问：机器人先回复下面的「询问消息」+ 转接按钮，用户点击转接按钮才转人工。<br>未绑定用户打字按无来源走策略匹配；与来源名称、关键词一致的消息优先按来源 / 菜单处理。WhatsApp 输入框始终显示，此项始终生效。</div>
           </div>
           ${cfg.boundToSupport ? '' : `
           ${waTextField('askMsg', '询问消息', '最多 200 字符。用户打字后机器人先回复这条消息，请写成问句并提示点击下方按钮。', { max: WA_LIMITS.askMsg, area: true, req: true })}
@@ -240,7 +237,7 @@ function renderWa() {
           <h4 class="card-title">分享手机号</h4>
           ${waTextField('sharePrompt', '分享提示文案', '分享联系方式消息的正文，最多 1024 字符；首次发送及打字 / 名片等未分享时重发均用此文案。', { max: WA_LIMITS.shareText, area: true, req: true })}
           ${waTextField('nonPhTip', '非 PH 号码提示', '分享的号码不是菲律宾号码时的正文，最多 1024 字符；随消息附分享联系方式按钮。', { max: WA_LIMITS.shareText, area: true, req: true })}
-          ${waTextField('retryTip', '重试提示', '连续 3 次未分享成功后发送，最多 1024 字符；附「分享手机号」回复按钮（Share Phone）+ 菜单按钮。', { max: WA_LIMITS.shareText, area: true, req: true })}
+          ${waTextField('retryTip', '重试提示', '连续 3 次未分享成功后发送，最多 1024 字符；附「分享手机号」回复按钮（Share Phone）。', { max: WA_LIMITS.shareText, area: true, req: true })}
         </section>
       </div>
       <aside class="mc-side"><div class="viber-preview-caption">WhatsApp 预览</div><div id="mc-preview"></div></aside>
@@ -289,11 +286,10 @@ function waPvBtns(list) { return `<div class="wa-btns">${list.map(t => `<button 
 function waPreviewHtml() {
   const bot = (DB.bots || []).find(b => b.id === filters.bot);
   const has = cfg.items.length > 0;
-  const menuBtns = has ? [cfg.menuBtn || 'Menu'] : [];
   let body = '';
   const shareBtn = '<div class="wa-btns"><button class="wa-btn wa-btn-share" type="button">📞 Share phone number</button></div>';
   if (sim === 'ask') {
-    body = waPvOut('How do I withdraw?') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.askMsg)}</div>${waPvBtns([cfg.transferBtn].concat(menuBtns))}</div>`
+    body = waPvOut('How do I withdraw?') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.askMsg)}</div>${waPvBtns([cfg.transferBtn])}</div>`
       + '<div class="wa-sysnote">用户点转接按钮才转人工；不点继续打字会再次回复询问消息</div>';
   } else if (sim === 'support') {
     body = waPvOut(cfg.transferBtn || 'Chat with Agent') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.joinMsg)}</div>${waPvBtns([cfg.endBtn || 'End Chat'])}</div>`
@@ -304,12 +300,12 @@ function waPreviewHtml() {
   } else if (sim === 'nonph') {
     body = waPvOut('📇 +1 415 555 0101') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.nonPhTip)}</div>${shareBtn}</div>`;
   } else if (sim === 'retry') {
-    body = `<div class="wa-sysnote">连续 3 次未分享成功：停止自动重发</div><div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.retryTip)}</div>${waPvBtns(['Share Phone'].concat(menuBtns))}</div>`;
+    body = `<div class="wa-sysnote">连续 3 次未分享成功：停止自动重发</div><div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.retryTip)}</div>${waPvBtns(['Share Phone'])}</div>`;
   } else if (has) {
     body = waPvOut(cfg.keywords[0] || 'menu') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.menuBody)}<div class="wa-list-entry">☰ ${esc(cfg.listBtn || 'Options')}</div>
       <div class="wa-sheet"><div class="wa-sheet-title">${esc(cfg.listBtn || 'Options')}</div>${cfg.items.map(it => `<div class="wa-row"><div><div class="wa-row-t">${esc(it.title || '未命名')}</div>${it.desc ? `<div class="wa-row-d">${esc(it.desc)}</div>` : ''}</div><span class="wa-radio"></span></div>`).join('')}</div></div></div>`;
   } else {
-    body = '<div class="viber-empty">未配置菜单：不追加菜单按钮，关键词不生效</div>';
+    body = '<div class="viber-empty">未配置菜单：关键词不生效，「打开菜单」事件不可选</div>';
   }
   return `
     <div class="ms-sim"><label>模拟：<select onchange="setSim(this.value)">

@@ -43,20 +43,11 @@ function waModel(p, cfg) {
     m.limit = WA_LIMITS.btnBody;
     const ct = cards[0].text || '';
     m.bodyLen = ct.length + m.body.length + (ct && m.body ? 1 : 0);
-    if (bt === 'reply' && menuOn) {
-      if (own.length < WA_LIMITS.singleReplies) m.menuAppend = true;
-      else m.menuNote = 'full';
-    }
     return m;
   }
   m.bodyLen = m.body.length;
   if (bt === 'none') { m.kind = 'text'; m.limit = WA_LIMITS.textBody; return m; }
   if (bt === 'url') { m.kind = 'url'; m.limit = WA_LIMITS.btnBody; return m; }
-  if (menuOn) {
-    if (own.length < WA_LIMITS.textReplies) m.menuAppend = true;
-    else m.menuNote = 'full';
-    if (own.length > 2 && own.length < WA_LIMITS.textReplies) m.menuNote = 'list';
-  }
   const total = own.length + (m.menuAppend ? 1 : 0);
   if (!total) { m.kind = 'text'; m.limit = WA_LIMITS.textBody; }
   else if (total <= 3) { m.kind = 'buttons'; m.limit = WA_LIMITS.btnBody; }
@@ -267,13 +258,8 @@ function waAutoBoxHtml() {
 function waAutoHints(p, cfg, m) {
   const out = [];
   const menuOn = waMenuOn(cfg);
-  if (!menuOn) out.push('该 Bot 未在「IM Bot 配置」配置菜单：不追加菜单按钮，「打开菜单」事件不可选');
-  else if (m.btnType === 'reply' && !m.isCarousel) {
-    if (m.menuAppend) out.push(`菜单按钮「${cfg.menuBtn || 'Menu'}」追加在最后一个按钮之后`);
-    if (m.menuNote === 'list') out.push('<b class="wa-warn">已配置菜单，按钮超过 2 个将以列表形式展示</b>');
-    if (m.menuNote === 'full') out.push('<b class="wa-warn">按钮已满，本页不显示菜单按钮</b>');
-  } else if (m.isCarousel) out.push('轮播页不追加菜单按钮');
-  else if (m.btnType === 'url') out.push('URL 页面不追加菜单按钮');
+  if (!menuOn) out.push('该 Bot 未在「IM Bot 配置」配置菜单：「打开菜单」事件不可选');
+  else out.push('系统不自动追加菜单按钮；需要菜单入口时，添加回复按钮并选事件「打开菜单」');
   if (m.btnType === 'url') out.push(cfg.urlTip ? `URL 页面提示文案「${esc(cfg.urlTip)}」换行追加到正文末尾，计入正文长度` : 'IM Bot 配置未填 URL 页面提示文案，不追加');
   if (m.kind === 'list') out.push(`以列表发送：入口按钮与分组标题为「${esc(cfg.listBtn || 'Options')}」（IM Bot 配置）；按钮描述作为行描述显示`);
   return out.map(t => `<div>· ${t}</div>`).join('');
@@ -423,7 +409,7 @@ function waFmt(text) {
 }
 
 function waBtnHtml(b, isMenu) {
-  const jump = isMenu ? 'onclick="waClickMenu()"' : (b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : (b.event === 'Event' && b.eventType === 'OpenMenu' ? 'onclick="waClickMenu()"' : ''));
+  const jump = isMenu ? 'onclick="waClickMenu()"' : (b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : (b.event === 'Event' && b.eventType === 'OpenMenu' ? `onclick="waClickMenu(this.dataset.t)" data-t="${esc(b.text || 'Menu')}"` : ''));
   return `<button class="wa-btn${isMenu ? ' wa-btn-menu' : ''}" type="button" ${jump}>↩ ${esc(b.text || '按钮')}</button>`;
 }
 
@@ -438,7 +424,8 @@ function waListHtml(title, rows, open, toggleFn) {
 
 function waToggleList() { waListOpen = !waListOpen; waRefreshPreviews(); }
 function waToggleMenuList() { waMenuListOpen = !waMenuListOpen; waRefreshPreviews(); }
-function waClickMenu() { waMenuShown = true; waMenuListOpen = true; waRefreshPreviews(); }
+let waMenuTapText = 'Menu';
+function waClickMenu(t) { if (t) waMenuTapText = t; waMenuShown = true; waMenuListOpen = true; waRefreshPreviews(); }
 function waRefreshPreviews() {
   refreshMainPreview();
   if (document.getElementById('pageDrawer')?.classList.contains('open')) {
@@ -449,7 +436,7 @@ function waRefreshPreviews() {
 
 function waMenuMessageHtml(cfg) {
   const rows = (cfg.items || []).map(it => ({ title: it.title, desc: it.desc, click: it.action === 'Page' && it.flowId === draft.id && it.pageId ? `onclick="previewGoPage('${esc(it.pageId)}')"` : '' }));
-  return `<div class="wa-out"><span>${esc(cfg.menuBtn || 'Menu')}</span></div>
+  return `<div class="wa-out"><span>${esc(waMenuTapText)}</span></div>
     <div class="wa-msg"><div class="wa-bubble">${waFmt(cfg.menuBody || '')}${waListHtml(cfg.listBtn || 'Options', rows, waMenuListOpen, 'waToggleMenuList')}</div></div>`;
 }
 
