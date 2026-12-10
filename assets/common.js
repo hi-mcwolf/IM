@@ -17,12 +17,53 @@ const IM_NAV = [
       { key: 'scenes', label: '来源管理', href: 'scenes.html' },
       { key: 'strategies', label: '策略管理', href: 'strategies.html' },
       { key: 'flows', label: '对话流', href: 'flows.html' },
-      { key: 'msconfig', label: 'IM Bot 配置', href: 'messenger-config.html' }
+      { key: 'msconfig', label: 'IM Bot 配置', href: 'messenger-config.html', scope: ['10、20', '原「Messenger Bot 配置」改名为「IM Bot 配置」，合并 Messenger / WhatsApp；权限节点同步改名'] }
     ]
   }
 ];
 
 const FLOW_NAV_KEYS = ['flows', 'flow-editor'];
+
+/* ---- 本期功能标注（《im bot 用户分层承接 — WhatsApp》）：给开发看的「本期新增 / 调整」标记 ----
+   scopeMark(reqNo, tip) 返回徽标 HTML；徽标文字由 CSS 伪元素生成（不进入 innerText，不影响表头 / 选项文本）。
+   开关存 localStorage，默认开；开关只切 <html> 的 class，不需要重渲染。 */
+const SCOPE_KEY = 'im-scope-marks';
+const SCOPE_LEGEND = '橙色标记：《im bot 用户分层承接 — WhatsApp》本期新增/调整，编号对应 PRD 第五章需求序号';
+function scopeOn() { try { return localStorage.getItem(SCOPE_KEY) !== '0'; } catch (_) { return true; } }
+function applyScope(on) {
+  document.documentElement.classList.toggle('scope-on', !!on);
+  const t = document.getElementById('scope-toggle');
+  if (t) t.checked = !!on;
+}
+function setScopeOn(on) {
+  try { localStorage.setItem(SCOPE_KEY, on ? '1' : '0'); } catch (_) { /* ignore */ }
+  applyScope(on);
+}
+applyScope(scopeOn());
+function legendHidden() { try { return localStorage.getItem(SCOPE_KEY + '-legend') === '0'; } catch (_) { return false; } }
+function hideScopeLegend() {
+  try { localStorage.setItem(SCOPE_KEY + '-legend', '0'); } catch (_) { /* ignore */ }
+  document.getElementById('scope-legend')?.setAttribute('hidden', '');
+}
+function scopeMark(reqNo, tip) {
+  const n = esc(reqNo);
+  const t = esc(tip || '');
+  return `<span class="scope-mark" data-req="${n}" data-tip="本期·需求 ${n}：${t}" aria-label="本期·需求 ${n}：${t}"></span>`;
+}
+/* 悬浮提示：固定定位，不被表格 / 抽屉 overflow 裁剪 */
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest && e.target.closest('.scope-mark, [data-scope-tip]');
+  let tipEl = document.getElementById('scope-tip');
+  if (!el) { if (tipEl) tipEl.classList.remove('show'); return; }
+  if (el.classList.contains('scope-mark') && !document.documentElement.classList.contains('scope-on')) return;
+  if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'scope-tip'; document.body.appendChild(tipEl); }
+  tipEl.textContent = el.dataset.tip || el.dataset.scopeTip || '';
+  const r = el.getBoundingClientRect();
+  tipEl.classList.add('show');
+  const w = tipEl.offsetWidth;
+  tipEl.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+  tipEl.style.top = (r.bottom + 6 + tipEl.offsetHeight > window.innerHeight ? r.top - tipEl.offsetHeight - 6 : r.bottom + 6) + 'px';
+});
 
 function renderSidebar(activeKey) {
   const host = document.getElementById('sidebar');
@@ -34,7 +75,7 @@ function renderSidebar(activeKey) {
     const open = childActive ? ' open' : '';
     const items = group.children.map(item => {
       const on = item.key === activeKey || (FLOW_NAV_KEYS.includes(activeKey) && item.key === 'flows');
-      return `<a class="sub-item${on ? ' active' : ''}" href="${item.href}">${item.label}</a>`;
+      return `<a class="sub-item${on ? ' active' : ''}" href="${item.href}">${item.label}${item.scope ? scopeMark(item.scope[0], item.scope[1]) : ''}</a>`;
     }).join('');
     return `
       <div class="menu-group${open}">
@@ -66,7 +107,14 @@ function renderTopbar() {
     <nav class="topbar-menu">
       <a class="topbar-item active" href="index.html">IM管理</a>
     </nav>
-    <div class="topbar-user"><span class="avatar">M</span>marvin@</div>
+    <div class="topbar-right">
+      <span class="scope-legend" id="scope-legend"${legendHidden() ? ' hidden' : ''}><i class="scope-legend-sw"></i>${esc(SCOPE_LEGEND)}<button type="button" class="scope-legend-x" title="不再显示" onclick="hideScopeLegend()">×</button></span>
+      <label class="scope-toggle" data-scope-tip="${esc(SCOPE_LEGEND)}">
+        <input type="checkbox" id="scope-toggle" ${scopeOn() ? 'checked' : ''} onchange="setScopeOn(this.checked)" />
+        <span class="scope-switch"></span>标出本期改动
+      </label>
+      <div class="topbar-user"><span class="avatar">M</span>marvin@</div>
+    </div>
   `;
 }
 

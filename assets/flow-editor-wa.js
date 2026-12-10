@@ -11,6 +11,13 @@ function waSorted(list) { return (list || []).slice().sort((a, b) => (a.sort || 
 function waIsGif(img) { return /^data:image\/gif/i.test(img || '') || /\.gif(\?|$)/i.test(img || ''); }
 function waHttps(u) { return /^https:\/\/[^\s]+$/.test((u || '').trim()); }
 
+function waIsShareBtn(b) { return !!b && b.event === 'Event' && b.eventType === 'SharePhone'; }
+/* 分享联系方式消息的正文：取本页正文（卡片页正文为空时取第 1 张卡片文字） */
+function waShareBody(p) { return (p.text || '').trim() ? p.text : (p.cardText || ''); }
+const WA_SHARE_ONLY_HINT = '本页将以官方分享联系方式消息发送，用户点 1 下即可分享；建议正文写明仅支持菲律宾 +63 号码，无需手输';
+const WA_SHARE_MULTI_HINT = '本页有多个按钮，用户点「分享手机号」后系统再发一条分享联系方式消息（正文取本页正文），需点 2 下；绑定页建议只放这 1 个按钮';
+const WA_SHARE_FAIL_NOTE = '未分享成功（打字、发名片、分享非 +63 号码等）：重发同一条分享消息，连续 3 次停止重发';
+
 function waCards(p) {
   if (!p) return [];
   return [
@@ -32,6 +39,12 @@ function waModel(p, cfg) {
   const body = p.text || '';
   if (bt === 'url' && tip) m.tip = tip;
   m.body = m.tip ? `${body}${body ? '\n' : ''}${m.tip}` : body;
+  /* 分享手机号（12-10）：纯文本 + 回复按钮 + 仅 1 个按钮且事件=分享手机号 → 整页以分享联系方式消息发送（点 1 下）；
+     其余含分享手机号按钮的页面正常渲染，点按钮后再发一条分享联系方式消息（正文取本页正文，点 2 下） */
+  const allBtns = bt === 'reply' ? (isCard ? cards.flatMap(c => c.buttons || []) : own) : [];
+  const hasShare = allBtns.some(waIsShareBtn);
+  m.shareOnly = !isCard && bt === 'reply' && own.length === 1 && waIsShareBtn(own[0]);
+  m.shareMulti = hasShare && !m.shareOnly;
   if (isCarousel) {
     m.kind = 'carousel';
     m.limit = WA_LIMITS.btnBody;
@@ -47,6 +60,7 @@ function waModel(p, cfg) {
   }
   m.bodyLen = m.body.length;
   if (bt === 'none') { m.kind = 'text'; m.limit = WA_LIMITS.textBody; return m; }
+  if (m.shareOnly) { m.kind = 'share'; m.limit = WA_LIMITS.btnBody; return m; }
   if (bt === 'url') { m.kind = 'url'; m.limit = WA_LIMITS.btnBody; return m; }
   const total = own.length + (m.menuAppend ? 1 : 0);
   if (!total) { m.kind = 'text'; m.limit = WA_LIMITS.textBody; }
@@ -131,9 +145,9 @@ function waIssuesBannerHtml() {
   const errs = list.filter(i => i.level === 'err');
   if (!errs.length) {
     const warns = list.filter(i => i.level === 'warn');
-    return `<div class="ms-issues ok">WhatsApp 渠道校验通过${warns.length ? `<div style="color:#B26B00;margin-top:4px">${warns.map(w => `提示　${esc(w.text)}`).join('<br>')}</div>` : ''}</div>`;
+    return `<div class="ms-issues ok">WhatsApp 渠道校验通过${scopeMark(8, '保存时校验按钮类型、数量、文案长度、正文长度、轮播规则；超限阻止保存')}${warns.length ? `<div style="color:#B26B00;margin-top:4px">${warns.map(w => `提示　${esc(w.text)}`).join('<br>')}</div>` : ''}</div>`;
   }
-  return `<div class="ms-issues"><div class="ms-issues-title">WhatsApp 渠道校验：${errs.length} 项超限，${list.length - errs.length} 项提示</div>${list.map(i => `<div class="ms-issue ${i.level}">${i.level === 'err' ? '超限' : '提示'}　${esc(i.text)}</div>`).join('')}</div>`;
+  return `<div class="ms-issues"><div class="ms-issues-title">WhatsApp 渠道校验：${errs.length} 项超限，${list.length - errs.length} 项提示${scopeMark(8, '保存时校验按钮类型、数量、文案长度、正文长度、轮播规则；超限阻止保存')}</div>${list.map(i => `<div class="ms-issue ${i.level}">${i.level === 'err' ? '超限' : '提示'}　${esc(i.text)}</div>`).join('')}</div>`;
 }
 
 function waPageMeta(p) {
@@ -147,6 +161,7 @@ function waPageMeta(p) {
     parts.push(`${n} 个回复按钮${m.isCarousel ? '/卡' : ''}`);
     if (m.menuAppend) parts.push('+ 菜单按钮');
     if (m.kind === 'list') parts.push('以列表发送');
+    if (m.kind === 'share') parts.push('以分享联系方式消息发送');
   }
   if (p.needBind) parts.push('需绑定');
   return parts.join(' · ');
@@ -176,7 +191,7 @@ function waBtnAreaHtml(p, ci) {
   if (bt === 'url') {
     const u = (ci ? (p.moreCards[ci - 1].urlBtn = p.moreCards[ci - 1].urlBtn || { text: '', url: '' }) : (p.urlBtn = p.urlBtn || { text: '', url: '' }));
     return `<div class="field">
-      <label class="field-label">URL 按钮<span class="req">*</span><span class="counter">${carousel ? '每张卡 1 个' : '每页 1 个'}</span></label>
+      <label class="field-label">URL 按钮<span class="req">*</span>${scopeMark(7, '按钮类型=URL：每页（轮播每卡）1 个 https 链接按钮，不回传系统')}<span class="counter">${carousel ? '每张卡 1 个' : '每页 1 个'}</span></label>
       <div class="wa-url-row">
         <input class="input" data-url="text" data-ci="${ci}" placeholder="按钮文案，最多 20 字符" value="${esc(u.text || '')}" />
         <input class="input" data-url="url" data-ci="${ci}" placeholder="https://" value="${esc(u.url || '')}" />
@@ -188,7 +203,7 @@ function waBtnAreaHtml(p, ci) {
   const lim = waReplyLimit(p, ci);
   const n = cardListOf(ci).length;
   return `<div class="field">
-      <label class="field-label">回复按钮<span class="req">*</span><span class="counter">${isCard ? (carousel ? `轮播每卡最多 ${lim} 个，各卡数量一致` : '卡片最多 3 个') : '纯文本最多 10 个'}（${n}/${lim}）</span></label>
+      <label class="field-label">回复按钮<span class="req">*</span>${ci === 0 ? scopeMark(7, '回复按钮：纯文本 ≤10（>3 转列表）、单卡 ≤3、轮播每卡 ≤2；含「分享手机号」时的渲染见正文下提示') : ''}<span class="counter">${isCard ? (carousel ? `轮播每卡最多 ${lim} 个，各卡数量一致` : '卡片最多 3 个') : '纯文本最多 10 个'}（${n}/${lim}）</span></label>
       <div class="btn-list">${waBtnRowsHtml(ci)}</div>
       <button class="btn btn-outline" type="button" ${n >= lim ? 'disabled' : ''} onclick="addCardButton(${ci})">添加回复按钮</button>
       <div class="field-error" id="err-btns-${ci}"></div>
@@ -203,7 +218,7 @@ function waPageFieldsHtml(p) {
   const cards = isCard ? 1 + (p.moreCards || []).length : 0;
   const carousel = cards > 1;
   const typeSel = `<div class="field">
-      <label class="field-label">消息类型<span class="req">*</span></label>
+      <label class="field-label">消息类型<span class="req">*</span>${scopeMark(7, '新增：纯文本 / 卡片（1 张单卡，2~10 张轮播）')}</label>
       <div class="radio-group">
         <label><input type="radio" name="pg-watype" value="text" ${!isCard ? 'checked' : ''} onchange="waSetType('text')"> 纯文本</label>
         <label><input type="radio" name="pg-watype" value="card" ${isCard ? 'checked' : ''} onchange="waSetType('card')"> 卡片</label>
@@ -211,7 +226,7 @@ function waPageFieldsHtml(p) {
       <div class="field-hint">卡片数 1 为单卡，2~10 为轮播。切换类型不删除已填内容，但只发布当前类型的内容</div>
     </div>
     <div class="field">
-      <label class="field-label">按钮类型<span class="req">*</span></label>
+      <label class="field-label">按钮类型<span class="req">*</span>${scopeMark(7, '新增：无 / 回复按钮 / URL 三选一（一次点击只发一条消息）；轮播不能选「无」')}</label>
       <div class="radio-group">
         <label${carousel ? ' title="轮播页不能选「无」（每张卡至少 1 个按钮）"' : ''}><input type="radio" name="pg-btntype" value="none" ${p.btnType === 'none' ? 'checked' : ''} ${carousel ? 'disabled' : ''} onchange="waSetBtnType('none')"> 无</label>
         <label><input type="radio" name="pg-btntype" value="reply" ${p.btnType === 'reply' ? 'checked' : ''} onchange="waSetBtnType('reply')"> 回复按钮</label>
@@ -221,12 +236,13 @@ function waPageFieldsHtml(p) {
       <div class="field-hint">二选一：一次点击只发一条消息。回复按钮点击后回传系统；URL 按钮打开链接，不回传系统</div>
     </div>
     <div class="field">
-      <label class="field-label">正文${!isCard || carousel ? '<span class="req">*</span>' : ''}<span class="counter" id="cnt-pg-text"></span></label>
+      <label class="field-label">正文${!isCard || carousel ? '<span class="req">*</span>' : ''}${scopeMark(8, '正文上限随渲染形态变化（4096 / 1024 / 轮播主消息 1024），超限禁止保存')}<span class="counter" id="cnt-pg-text"></span></label>
       <textarea class="textarea" id="pg-text" rows="5" placeholder="${carousel ? '轮播主消息，必填' : (isCard ? '单卡选填，与卡片文字合并显示' : '请输入正文')}，支持 {nickname} 等占位符">${esc(p.text || '')}</textarea>
       <div class="field-error" id="err-pg-text"></div>
       <div class="field-hint">建议一屏内看完（约 300 字）</div>
       ${p.btnType === 'url' ? '<div class="field-hint wa-warn" id="wa-url-hint">本页只有链接按钮，建议在正文中写明如何继续，例如 Reply "menu" to see the menu</div>' : ''}
       <div class="field-hint" id="wa-body-hint"></div>
+      <div class="field-hint wa-warn wa-share-hint" id="wa-share-hint" style="display:none"></div>
     </div>`;
   if (!isCard) return typeSel + waBtnAreaHtml(p, 0) + waAutoBoxHtml();
   const more = p.moreCards || [];
@@ -244,7 +260,7 @@ function waPageFieldsHtml(p) {
       </div>`;
   return typeSel + `
     <div class="field">
-      <label class="field-label">卡片（共 ${cards} 张，${carousel ? '轮播' : '单卡'}；最多 ${WA_LIMITS.cards} 张）</label>
+      <label class="field-label">卡片（共 ${cards} 张，${carousel ? '轮播' : '单卡'}；最多 ${WA_LIMITS.cards} 张）${scopeMark(7, '新增：卡片 = 图片 + 卡片文字（无标题/副标题）；2~10 张为轮播，轮播每卡必须有图、按钮跟随页面类型且各卡数量一致')}</label>
       ${cardBlock(0, { image: p.image, text: p.cardText })}
       ${more.map((c, i) => cardBlock(i + 1, c)).join('')}
       <button class="btn btn-outline" type="button" ${cards >= WA_LIMITS.cards ? 'disabled' : ''} onclick="waAddCard()">添加卡片</button>
@@ -262,6 +278,8 @@ function waAutoHints(p, cfg, m) {
   if (!menuOn) out.push('该 Bot 未在「IM Bot 配置」配置菜单：「打开菜单」事件不可选');
   else out.push('系统不自动追加菜单按钮；需要菜单入口时，添加回复按钮并选事件「打开菜单」');
   if (m.kind === 'list') out.push(`以列表发送：入口按钮与分组标题为「${esc(cfg.listBtn || 'Options')}」（IM Bot 配置）；按钮描述作为行描述显示`);
+  if (m.kind === 'share') out.push('分享联系方式消息 = 本页正文 + WhatsApp 官方「分享手机号」按钮（按钮文字由 WhatsApp 显示，回复按钮文案不发送）');
+  if (m.kind === 'share' || m.shareMulti) out.push(WA_SHARE_FAIL_NOTE);
   return out.map(t => `<div>· ${t}</div>`).join('');
 }
 
@@ -323,8 +341,14 @@ function waUpdatePageErrors() {
   if (c) c.textContent = m.tip ? ` ${m.bodyLen}/${m.limit}（含提示文案 ${m.tip.length + 1}）` : ` ${m.bodyLen}/${m.limit}`;
   const bh = document.getElementById('wa-body-hint');
   if (bh) {
-    const kindTxt = { text: '文本消息', buttons: '回复按钮消息', list: '列表消息', url: 'URL 按钮消息', card: '单卡片消息', carousel: '轮播主消息' }[m.kind];
+    const kindTxt = { text: '文本消息', buttons: '回复按钮消息', list: '列表消息', url: 'URL 按钮消息', card: '单卡片消息', carousel: '轮播主消息', share: '分享联系方式消息' }[m.kind];
     bh.textContent = `当前以「${kindTxt}」发送，正文上限 ${m.limit}${m.kind === 'card' ? '（卡片文字 + 正文合计）' : ''}${m.tip ? '，含 URL 页面提示文案' : ''}`;
+  }
+  const sh = document.getElementById('wa-share-hint');
+  if (sh) {
+    const t = m.kind === 'share' ? WA_SHARE_ONLY_HINT : (m.shareMulti ? WA_SHARE_MULTI_HINT : '');
+    sh.innerHTML = t ? esc(t) + scopeMark(16, m.kind === 'share' ? '只有 1 个「分享手机号」回复按钮的纯文本页 = 分享联系方式消息（点 1 下）' : '多按钮 / 卡片页的「分享手机号」：点击后再发一条分享联系方式消息（点 2 下）') : '';
+    sh.style.display = t ? '' : 'none';
   }
   waCards(p).forEach((cd, i) => {
     const e = document.getElementById(`cnt-card-${i}`);
@@ -354,7 +378,7 @@ function waBtnFieldsHtml(b) {
       <div class="field-hint">同页不重复；以列表发送时作为行标题</div>
     </div>
     <div class="field">
-      <label class="field-label">按钮描述<span class="counter" id="cnt-bt-desc"></span></label>
+      <label class="field-label">按钮描述${scopeMark(7, '新增：≤72，仅以列表发送时作为行描述')}<span class="counter" id="cnt-bt-desc"></span></label>
       <input class="input" id="bt-desc" placeholder="最多 72 字符" value="${esc(b.desc || '')}" oninput="onBtTextInput()" />
       <div class="field-error" id="err-bt-desc"></div>
       <div class="field-hint">仅以列表发送时展示，按钮形式发送时忽略</div>
@@ -384,8 +408,8 @@ function waEventOptionsHtml(sel) {
 }
 
 function waEventHintHtml() {
-  return waMenuOn(waCfgOfDraft()) ? '<div class="field-hint">打开菜单：发送 Bot 级菜单（IM Bot 配置）</div>'
-    : '<div class="field-hint">该 Bot 未在「IM Bot 配置」配置菜单，「打开菜单」不可选</div>';
+  const menu = waMenuOn(waCfgOfDraft()) ? '打开菜单：发送 Bot 级菜单（IM Bot 配置）' : '该 Bot 未在「IM Bot 配置」配置菜单，「打开菜单」不可选';
+  return `<div class="field-hint">${menu}<br>分享手机号：纯文本页只有这 1 个回复按钮时，整页以官方分享联系方式消息发送（用户点 1 下）；页面还有其他按钮或为卡片页时，点击后再发一条分享联系方式消息（点 2 下）</div>`;
 }
 
 function waValidateButton(b) {
@@ -409,7 +433,8 @@ function waFmt(text) {
 }
 
 function waBtnHtml(b, isMenu) {
-  const jump = isMenu ? 'onclick="waClickMenu()"' : (b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : (b.event === 'Event' && b.eventType === 'OpenMenu' ? `onclick="waClickMenu(this.dataset.t)" data-t="${esc(b.text || 'Menu')}"` : ''));
+  const jump = isMenu ? 'onclick="waClickMenu()"' : (b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : (b.event === 'Event' && b.eventType === 'OpenMenu' ? `onclick="waClickMenu(this.dataset.t)" data-t="${esc(b.text || 'Menu')}"`
+    : (waIsShareBtn(b) ? `onclick="waClickShare(this.dataset.t)" data-t="${esc(b.text || 'Share Phone')}"` : '')));
   return `<button class="wa-btn${isMenu ? ' wa-btn-menu' : ''}" type="button" ${jump}>↩ ${esc(b.text || '按钮')}</button>`;
 }
 
@@ -425,6 +450,11 @@ function waListHtml(title, rows, open, toggleFn) {
 function waToggleList() { waListOpen = !waListOpen; waRefreshPreviews(); }
 function waToggleMenuList() { waMenuListOpen = !waMenuListOpen; waRefreshPreviews(); }
 let waMenuTapText = 'Menu';
+let waShareShown = false;  // 预览：多按钮页点了「分享手机号」，追加分享联系方式消息
+let waShareTapText = 'Share Phone';
+function waClickShare(t) { if (t) waShareTapText = t; waShareShown = true; waRefreshPreviews(); }
+function waShareBtnHtml() { return '<div class="wa-btns"><button class="wa-btn wa-btn-share" type="button">📞 Share phone number</button></div>'; }
+function waShareMsgHtml(body) { return `<div class="wa-msg wa-share-msg"><div class="wa-bubble">${waFmt(body) || '<span class="cell-muted">（正文）</span>'}</div>${waShareBtnHtml()}</div>`; }
 function waClickMenu(t) { if (t) waMenuTapText = t; waMenuShown = true; waMenuListOpen = true; waRefreshPreviews(); }
 function waRefreshPreviews() {
   refreshMainPreview();
@@ -459,14 +489,17 @@ function whatsappPreviewHtml(page) {
       inner = `<div class="wa-msg"><div class="wa-bubble wa-bubble-card">${waImgHtml(c.image)}<div class="wa-bt">${waFmt(txt) || '<span class="cell-muted">（卡片文字 / 正文）</span>'}</div>${m.btnType === 'url' ? urlEntry(c.urlBtn) : ''}</div>
         ${m.btnType === 'reply' ? `<div class="wa-btns">${btns.join('')}</div>` : ''}</div>`;
     } else if (m.kind === 'list') {
-      const rows = m.own.map(b => ({ title: b.text, desc: b.desc, click: b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : '' }))
+      const rows = m.own.map(b => ({ title: b.text, desc: b.desc, click: b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : (waIsShareBtn(b) ? `onclick="waClickShare(this.dataset.t)" data-t="${esc(b.text)}"` : (b.event === 'Event' && b.eventType === 'OpenMenu' ? `onclick="waClickMenu(this.dataset.t)" data-t="${esc(b.text)}"` : '')) }))
         .concat(m.menuAppend ? [{ title: menuBtn.text, desc: '', click: 'onclick="waClickMenu()"' }] : []);
       inner = `<div class="wa-msg"><div class="wa-bubble">${waFmt(m.body) || '<span class="cell-muted">（正文）</span>'}${waListHtml(cfg.listBtn || 'Options', rows, waListOpen, 'waToggleList')}</div></div>`;
+    } else if (m.kind === 'share') {
+      inner = waShareMsgHtml(m.body) + `<div class="wa-sysnote">${esc(WA_SHARE_FAIL_NOTE)}</div>`;
     } else if (m.kind === 'url') {
       inner = `<div class="wa-msg"><div class="wa-bubble">${waFmt(m.body) || '<span class="cell-muted">（正文）</span>'}${urlEntry(page.urlBtn)}</div></div>`;
     } else {
       inner = `<div class="wa-msg"><div class="wa-bubble">${waFmt(m.body) || '<span class="cell-muted">（正文）</span>'}</div>${m.kind === 'buttons' ? `<div class="wa-btns">${btns.join('')}</div>` : ''}</div>`;
     }
+    if (waShareShown && m.shareMulti) inner += `<div class="wa-out"><span>${esc(waShareTapText)}</span></div>${waShareMsgHtml(waShareBody(page))}<div class="wa-sysnote">点 2 下：先点回复按钮，再点分享按钮</div>`;
     if (waMenuShown && waMenuOn(cfg)) inner += waMenuMessageHtml(cfg);
   }
   return `
@@ -483,8 +516,8 @@ function whatsappPreviewHtml(page) {
 
 /* 切换页面时收起列表 / 菜单 */
 const _waPreviewGoPage = previewGoPage;
-previewGoPage = function (id) { waListOpen = false; waMenuShown = false; _waPreviewGoPage(id); };
+previewGoPage = function (id) { waListOpen = false; waMenuShown = false; waShareShown = false; _waPreviewGoPage(id); };
 const _waSelectPreviewPage = selectPreviewPage;
-selectPreviewPage = function (id) { waListOpen = false; waMenuShown = false; _waSelectPreviewPage(id); };
+selectPreviewPage = function (id) { waListOpen = false; waMenuShown = false; waShareShown = false; _waSelectPreviewPage(id); };
 const _waOpenPageEdit = openPageEdit;
-openPageEdit = function (id) { waListOpen = false; waMenuShown = false; _waOpenPageEdit(id); };
+openPageEdit = function (id) { waListOpen = false; waMenuShown = false; waShareShown = false; _waOpenPageEdit(id); };

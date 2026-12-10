@@ -42,6 +42,11 @@ function updateSceneLink() {
   if (el) el.value = l.ok ? l.url : (l.err === '-' ? '' : l.err);
   const cp = document.getElementById('sc-link-copy');
   if (cp) cp.disabled = !l.ok;
+  const lm = document.getElementById('sc-link-mark');
+  if (lm) lm.innerHTML = plat === 'whatsapp' ? scopeMark(2, 'WhatsApp 来源链接 https://wa.me/{号码}?text={来源名称}，号码按 Bot 自动获取，一键复制')
+    : plat === 'viber' ? scopeMark(3, 'Viber 来源链接按系统已存 chatURI 生成，一键复制') : '';
+  const nm = document.getElementById('sc-name-mark');
+  if (nm) nm.hidden = plat !== 'whatsapp';
   const hint = document.getElementById('sc-link-hint');
   if (hint) {
     hint.textContent = plat === 'whatsapp' ? '系统生成：https://wa.me/{号码}?text={来源名称}，号码由系统按 Bot 自动获取；随来源名称实时更新'
@@ -145,11 +150,11 @@ function render() {
           <select class="select" id="f-pl" onchange="onPlChange()">${productLineOptions(filters.pl)}</select>
         </div>
         <div class="filter-item">
-          <span class="filter-label">平台</span>
+          <span class="filter-label">平台${scopeMark(1, '平台筛选默认空，未选平台列表显示「请先选择平台」；只列当前产品线下有 Bot 的平台；新增 WhatsApp')}</span>
           <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform, filters.pl)}</select>
         </div>
         <div class="filter-item">
-          <span class="filter-label">Bot</span>
+          <span class="filter-label">Bot${scopeMark(1, 'Bot 筛选选平台后可用，新增「全部」并默认全部；产品线-平台-Bot 联动')}</span>
           <select class="select" id="f-bot" ${dis} onchange="applyQuery()">${listBotOptions(filters.pl, filters.platform, filters.bot)}</select>
         </div>
         <div class="filter-item">
@@ -177,11 +182,11 @@ function render() {
         <table class="table table-nowrap">
           <thead>
             <tr>
-              <th>平台</th>
-              <th>Bot 名称</th>
+              <th>平台${scopeMark(1, '新增列：平台')}</th>
+              <th>Bot 名称${scopeMark(1, '新增列：Bot 名称；Bot=全部时先按 Bot 名称排序')}</th>
               <th>来源 code</th>
-              <th>来源名称</th>
-              <th>来源链接</th>
+              <th>来源名称${filters.platform === 'whatsapp' ? scopeMark(2, 'WhatsApp 来源名称兼作 wa.me 预填文案（≤60，Bot 内唯一）') : ''}</th>
+              <th>来源链接${scopeMark(filters.platform === 'whatsapp' ? '1、2' : (filters.platform === 'viber' ? '1、3' : 1), '三平台均有来源链接列，右侧复制；Viber 按 chatURI 生成，WhatsApp 生成 wa.me 链接')}</th>
               <th>状态</th>
               <th class="col-ops">操作</th>
             </tr>
@@ -226,7 +231,7 @@ function openSceneEdit(id) {
   document.getElementById('sceneDrawerTitle').textContent = id ? '编辑来源' : '新建来源';
   document.getElementById('sceneDrawerBody').innerHTML = `
     <div class="field">
-      <label class="field-label">产品线<span class="req">*</span></label>
+      <label class="field-label">产品线<span class="req">*</span>${scopeMark(1, id ? '编辑已有来源：产品线、平台、Bot 锁定不可改，需换 Bot 请新建' : '新建：产品线-平台-Bot 三级联动，切上级时下级取第一个可选项')}</label>
       <select class="select" id="sc-pl" ${id ? 'disabled' : ''} onchange="onFormPlChange()">${productLineOptions(s.productLineId)}</select>
     </div>
     <div class="field">
@@ -243,7 +248,7 @@ function openSceneEdit(id) {
       <div class="field-error" id="err-id"></div>
     </div>
     <div class="field">
-      <label class="field-label">来源名称<span class="req">*</span><span class="counter" id="sc-name-cnt"></span></label>
+      <label class="field-label">来源名称<span class="req">*</span><span id="sc-name-mark"${isWa ? '' : ' hidden'}>${scopeMark('2、4', 'WhatsApp：来源名称兼作预填文案，≤60、常驻提示、Bot 内唯一、不得与关键词相同、被策略引用后不可改；整条消息一致即识别来源')}</span><span class="counter" id="sc-name-cnt"></span></label>
       <span class="${nameLocked ? 'sc-name-lock' : ''}" ${nameLocked ? `title="${esc(WA_NAME_LOCK_TIP)}"` : ''} style="display:block">
         <input class="input" id="sc-name" maxlength="${isWa ? WA_LIMITS.sceneName : 30}" placeholder="请输入来源名称" value="${esc(s.name)}" ${nameLocked ? 'disabled' : ''} oninput="onSceneNameInput(this)" onpaste="setTimeout(() => onSceneNameInput(this))" />
       </span>
@@ -252,7 +257,7 @@ function openSceneEdit(id) {
       ${nameLocked ? `<div class="field-hint">${esc(WA_NAME_LOCK_TIP)}</div>` : ''}
     </div>
     <div class="field" id="sc-link-wrap" style="${['messenger', 'viber', 'whatsapp'].includes(s.platform) ? '' : 'display:none'}">
-      <label class="field-label">来源链接</label>
+      <label class="field-label">来源链接<span id="sc-link-mark"></span></label>
       <div style="display:flex;gap:8px">
         <input class="input" id="sc-link" readonly value="${esc(l.ok ? l.url : (l.err === '-' ? '' : l.err))}" />
         <button class="btn btn-outline" type="button" id="sc-link-copy" ${l.ok ? '' : 'disabled'} onclick="copyText(document.getElementById('sc-link').value)">复制</button>

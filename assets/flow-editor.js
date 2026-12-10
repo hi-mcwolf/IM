@@ -159,7 +159,7 @@ let simMode = '';
 function isMs() { return draft?.platform === 'messenger'; }
 function evLabel(v) { return isWa() ? waEventLabel(v) : (isMs() ? msEventLabel(v) : builtinEventLabel(v)); }
 function msFlows() { return DB.flows.filter(f => f.platform === 'messenger' && f.productLineId === draft.productLineId && f.botId === draft.botId); }
-function previewCaption() { return isWa() ? 'WhatsApp 预览' : (isMs() ? 'Messenger 预览' : 'Viber 预览'); }
+function previewCaption() { return isWa() ? `WhatsApp 预览${scopeMark(9, '按 WhatsApp 预览：回复按钮 / 列表 / URL / 单卡 / 轮播 / 分享联系方式消息；点「打开菜单」「分享手机号」按钮追加对应消息')}` : (isMs() ? 'Messenger 预览' : 'Viber 预览'); }
 function cardBtnLimit(ci) { return isWa() ? waReplyLimit(pageDraft, ci) : (isMs() ? MS_LIMITS.cardButtons : 2); }
 function menuBtnLimit() { return isMs() ? MS_LIMITS.menuItems : 6; }
 function btnTextLimit() { return btnCtx && btnCtx.source === 'menu' ? MS_LIMITS.menuTitle : MS_LIMITS.btnText; }
@@ -660,7 +660,7 @@ function renderEditor() {
     <section class="card">
       <h4 class="card-title">基本信息</h4>
       <div class="field">
-        <label class="field-label">产品线<span class="req">*</span></label>
+        <label class="field-label">产品线<span class="req">*</span>${scopeMark(6, '新建对话流：产品线-平台-Bot 三级联动，平台新增 WhatsApp（进入 WhatsApp 页面编辑）')}</label>
         <select class="select" id="f-pl" ${scopeLocked ? 'disabled' : ''} onchange="onEditorPlChange()">${productLineOptions(draft.productLineId)}</select>
       </div>
       <div class="field">
@@ -1609,7 +1609,7 @@ function renderEventParams(ev) {
   }
   if (ev === 'Event') {
     return `<div class="field">
-      <label class="field-label">事件<span class="req">*</span></label>
+      <label class="field-label">事件<span class="req">*</span>${isWa() ? scopeMark('14、16', '新增「打开菜单」（未配置菜单不可选）；「分享手机号」按页面按钮数决定点 1 下 / 点 2 下') : ''}</label>
       <select class="select" id="bt-builtin" onchange="onBuiltinChange()">
         <option value="">请选择事件</option>
         ${isWa() ? waEventOptionsHtml(b.eventType) : (isMs() ? MS_EVENTS : BUILTIN_EVENTS).map(e => optionHtml(e.value, e.label, b.eventType)).join('')}

@@ -1,6 +1,6 @@
 /* IM Bot 用户分层 v0.4 — 内存 + sessionStorage mock */
 
-const STORE_KEY = 'im-bot-layering-v30-wa';
+const STORE_KEY = 'im-bot-layering-v31-wa';
 
 const PRODUCT_LINES = [
   { id: 'digiplus', name: 'digiplus' },
@@ -21,14 +21,15 @@ const WA_LIMITS = {
   textBody: 4096, btnBody: 1024, cards: 10, carouselCardText: 160, carouselNewlines: 2,
   textReplies: 10, singleReplies: 3, carouselReplies: 2, btnTitle: 20, btnDesc: 72,
   menuItems: 10, menuTitle: 24, menuDesc: 72, menuBody: 1024, keywords: 10, keywordLen: 20,
-  listBtn: 20, sceneName: 60, askMsg: 200, joinMsg: 200, shareText: 1024
+  listBtn: 20, sceneName: 60, askMsg: 200, joinMsg: 200
 };
 const WA_EVENTS = [
   { value: 'Support', label: '开启客服' },
   { value: 'SharePhone', label: '分享手机号' },
   { value: 'OpenMenu', label: '打开菜单' }
 ];
-const WA_MENU_EVENTS = WA_EVENTS.filter(e => e.value !== 'OpenMenu');
+/* 菜单项事件只有开启客服；需要分享入口时，菜单项选「页面」指向绑定页面（12-10） */
+const WA_MENU_EVENTS = WA_EVENTS.filter(e => e.value === 'Support');
 function waEventLabel(v) { return WA_EVENTS.find(e => e.value === v)?.label || builtinEventLabel(v); }
 
 /* Messenger 渠道能力约束（PRD 4.6） */
@@ -568,7 +569,7 @@ const SEED = {
       status: 'published',
       mainMenuId: '',
       firstPageId: 'wa_guest',
-      remark: '兜底 / 是否绑定=否 的策略使用',
+      remark: '是否绑定=否 的策略使用；访客页有多个按钮，点「Share Phone」后再发一条分享联系方式消息（点 2 下）',
       updatedAt: '2026-12-08 10:00:00',
       pages: [
         makePage('wa_guest', '访客欢迎', '首页', {
@@ -577,6 +578,28 @@ const SEED = {
           cardButtons: [
             makeBtn('wab_g1', 'Share Phone', 'Event', { eventType: 'SharePhone', shareAfter: 'Flow', flowId: 'flow_wa_home', sort: 1 }),
             makeBtn('wab_g2', 'Open Menu', 'Event', { eventType: 'OpenMenu', sort: 2 })
+          ]
+        })
+      ]
+    },
+    {
+      id: 'flow_wa_bind',
+      name: 'WhatsApp 绑定流程',
+      productLineId: 'BingoPlus',
+      platform: 'whatsapp',
+      botId: 'bot_4',
+      type: 'normal',
+      status: 'published',
+      mainMenuId: '',
+      firstPageId: 'wa_bind',
+      remark: '兜底策略使用；绑定页只放 1 个「分享手机号」按钮，整页以分享联系方式消息发送',
+      updatedAt: '2026-12-10 10:00:00',
+      pages: [
+        makePage('wa_bind', '绑定页（分享手机号）', '首页', {
+          order: 0, waType: 'text', btnType: 'reply',
+          text: 'Share your phone number to unlock your *member benefits*.\nOnly Philippine (+63) numbers are supported. Just tap the button below — no need to type it.',
+          cardButtons: [
+            makeBtn('wab_b1', 'Share Phone', 'Event', { eventType: 'SharePhone', shareAfter: 'Flow', flowId: 'flow_wa_home', sort: 1 })
           ]
         })
       ]
@@ -736,7 +759,7 @@ const SEED = {
     { id: 'strategy_wa_guest', name: 'WA 未绑定引导', sceneIds: ['wa_promo'], productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_4', needBind: false,
       protosTagIds: [], tags: [], flowId: 'flow_wa_guest', priority: 20, effectiveStart: '', effectiveEnd: '', status: 'active', remark: '', createdAt: '2026-12-02 12:10:00' },
     { id: 'strategy_wa_fb', name: 'WA 兜底（绑定流程）', type: 'fallback', sceneIds: [], productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_4',
-      protosTagIds: [], tags: [], flowId: 'flow_wa_guest', priority: 999, effectiveStart: '', effectiveEnd: '', status: 'active', remark: '', createdAt: '2026-12-02 12:20:00' },
+      protosTagIds: [], tags: [], flowId: 'flow_wa_bind', priority: 999, effectiveStart: '', effectiveEnd: '', status: 'active', remark: '', createdAt: '2026-12-02 12:20:00' },
     { id: 'strategy_wa_official', name: 'Official WA 默认', sceneIds: ['wa_official'], productLineId: 'BingoPlus', platform: 'whatsapp', botId: 'bot_1', needBind: true,
       protosTagIds: ['user_level'], tags: ['V1', 'V2', 'V3'], flowId: 'flow_wa_official', priority: 10, effectiveStart: '', effectiveEnd: '', status: 'active', remark: '', createdAt: '2026-12-03 12:00:00' }
   ],
@@ -747,7 +770,7 @@ const SEED = {
         { id: 'wmi_1', title: 'Deposit', desc: 'Top up your wallet', action: 'Page', flowId: 'flow_wa_home', pageId: 'wa_deposit', eventType: '' },
         { id: 'wmi_2', title: 'Promotions', desc: "This week's offers", action: 'Flow', flowId: 'flow_wa_home', pageId: '', eventType: '' },
         { id: 'wmi_3', title: 'Chat with Agent', desc: '', action: 'Event', flowId: '', pageId: '', eventType: 'Support' },
-        { id: 'wmi_4', title: 'Share Phone', desc: 'Bind your account', action: 'Event', flowId: '', pageId: '', eventType: 'SharePhone' }
+        { id: 'wmi_4', title: 'Bind Account', desc: 'Share your phone number', action: 'Page', flowId: 'flow_wa_bind', pageId: 'wa_bind', eventType: '' }
       ],
       menuBtn: 'Menu',
       keywords: ['menu', '0'],
@@ -759,9 +782,6 @@ const SEED = {
       endBtn: 'End Chat',
       supportTimeout: 20,
       endFlowId: 'flow_wa_home',
-      sharePrompt: 'Tap the button below to share your phone number. No need to type it.',
-      nonPhTip: 'Only Philippine (+63) numbers are supported. Please use a WhatsApp account with a Philippine number.',
-      retryTip: 'You can share your phone number anytime to complete binding.',
       publishedAt: '2026-12-08 18:30:00'
     }
   },
@@ -1061,10 +1081,7 @@ function defaultWaCfg() {
     joinMsg: "You're now connected to our support team.",
     endBtn: 'End Chat',
     supportTimeout: 20,
-    endFlowId: '',
-    sharePrompt: 'Tap the button below to share your phone number. No need to type it.',
-    nonPhTip: 'Only Philippine (+63) numbers are supported. Please use a WhatsApp account with a Philippine number.',
-    retryTip: 'You can share your phone number anytime to complete binding.'
+    endFlowId: ''
   };
 }
 function getWaCfgPub(pl, botId) { return (DB.waCfgsPub || {})[msCfgKey(pl, botId)] || null; }

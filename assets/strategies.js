@@ -231,11 +231,11 @@ function render() {
           <select class="select" id="f-pl" onchange="onPlChange()">${productLineOptions(filters.pl)}</select>
         </div>
         <div class="filter-item">
-          <span class="filter-label">平台</span>
+          <span class="filter-label">平台${scopeMark(5, '平台筛选默认空，未选平台显示「请先选择平台」；新增 WhatsApp；产品线-平台-Bot 联动（同需求 1）')}</span>
           <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform, filters.pl)}</select>
         </div>
         <div class="filter-item">
-          <span class="filter-label">Bot</span>
+          <span class="filter-label">Bot${scopeMark(5, 'Bot 筛选选平台后可用，新增「全部」并默认全部；其余筛选项随 Bot 联动')}</span>
           <select class="select" id="f-bot" ${dis} onchange="onBotChange()">${listBotOptions(filters.pl, filters.platform, filters.bot)}</select>
         </div>
         <div class="filter-item">
@@ -285,8 +285,8 @@ function render() {
         <table class="table strategy-table">
           <thead>
             <tr>
-              <th class="col-nowrap">平台</th>
-              <th class="col-nowrap">Bot 名称</th>
+              <th class="col-nowrap">平台${scopeMark(5, '新增列：平台（首列）')}</th>
+              <th class="col-nowrap">Bot 名称${scopeMark(5, '新增列：Bot 名称；Bot=全部时先按 Bot 名称，同 Bot 内优先级升序、兜底最后')}</th>
               <th class="col-nowrap">优先级</th>
               <th>策略 ID</th>
               <th>策略名称</th>
@@ -407,7 +407,7 @@ function openStrategyEdit(id) {
 
   document.getElementById('strategyDrawerBody').innerHTML = `
     <div class="field">
-      <label class="field-label">产品线<span class="req">*</span></label>
+      <label class="field-label">产品线<span class="req">*</span>${scopeMark(5, '产品线-平台-Bot 三级联动；平台新增 WhatsApp')}</label>
       <select class="select" id="st-pl" ${scopeLocked ? 'disabled' : ''} onchange="onStPlChange()">${productLineOptions(s.productLineId)}</select>
     </div>
     <div class="field">
@@ -424,7 +424,7 @@ function openStrategyEdit(id) {
       <div class="field-error" id="err-name"></div>
     </div>
     <div class="field">
-      <label class="field-label">来源</label>
+      <label class="field-label">来源${s.platform === 'whatsapp' ? scopeMark(5, 'WhatsApp：来源下拉只列该 Bot 下的 WhatsApp 来源，显示来源名称 + code') : ''}</label>
       <div class="field-hint">非必填，可多选；不选表示不限来源</div>
       <div id="scene-msel-host">${renderSceneSelect(s.productLineId, s.botId, s.platform)}</div>
     </div>

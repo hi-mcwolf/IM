@@ -101,11 +101,11 @@ function render() {
           <select class="select" id="f-pl" onchange="onPlChange()">${productLineOptions(filters.pl)}</select>
         </div>
         <div class="filter-item">
-          <span class="filter-label">平台</span>
+          <span class="filter-label">平台${scopeMark(6, '平台筛选默认空，未选平台显示「请先选择平台」；新增 WhatsApp；产品线-平台-Bot 联动（同需求 1）')}</span>
           <select class="select" id="f-platform" onchange="onPlatformChange()">${listPlatformOptions(filters.platform, filters.pl)}</select>
         </div>
         <div class="filter-item">
-          <span class="filter-label">Bot</span>
+          <span class="filter-label">Bot${scopeMark(6, 'Bot 筛选选平台后可用，新增「全部」并默认全部；其余筛选项随 Bot 联动')}</span>
           <select class="select" id="f-bot" ${dis} onchange="applyQuery()">${listBotOptions(filters.pl, filters.platform, filters.bot)}</select>
         </div>
         <div class="filter-item">
@@ -141,11 +141,11 @@ function render() {
         <table class="table table-nowrap">
           <thead>
             <tr>
-              <th>平台</th>
-              <th>Bot 名称</th>
+              <th>平台${scopeMark(6, '新增列：平台（首列）')}</th>
+              <th>Bot 名称${scopeMark(6, '新增列：Bot 名称；Bot=全部时先按 Bot 名称排序')}</th>
               <th>对话流 ID</th>
               <th>名称</th>
-              <th>底部菜单</th>
+              <th>底部菜单${scopeMark(6, '列名统一为「底部菜单」：Viber 显示默认主菜单名，Messenger / WhatsApp 显示「Bot 级配置」')}</th>
               <th>页面数</th>
               <th>状态</th>
               <th class="col-ops">操作</th>

@@ -1,4 +1,5 @@
-/* IM Bot 配置 · WhatsApp（WA PRD 6.4.3 / 6.4.4）：菜单、关键词、列表入口 / URL 提示文案、文字处理与客服、分享手机号 + 预览 */
+/* IM Bot 配置 · WhatsApp（WA PRD 6.4.3 / 6.4.4）：菜单、关键词、列表入口按钮文案、文字处理与客服 + 预览。
+   分享手机号文案已移到对话流页面（绑定页正文），此处不再配置（12-10） */
 
 const WA_MENU_ACTIONS = [{ value: 'Page', label: '页面' }, { value: 'Flow', label: '对话流' }, { value: 'Event', label: '事件' }];
 
@@ -60,10 +61,6 @@ function waValidate(c) {
   else if (c.endBtn.length > L.btnTitle) errs.push(`结束会话按钮文案：最多 ${L.btnTitle} 字符`);
   { const e = timeoutError(c.supportTimeout); if (e) errs.push(`客服超时时长：${e}`); }
   if (!c.endFlowId) errs.push('请选择结束后进入的对话流');
-  [['sharePrompt', '分享提示文案'], ['nonPhTip', '非 PH 号码提示'], ['retryTip', '重试提示']].forEach(([k, n]) => {
-    if (!c[k].trim()) errs.push(`请填写${n}`);
-    else if (c[k].length > L.shareText) errs.push(`${n}：最多 ${L.shareText} 字符`);
-  });
   return errs;
 }
 
@@ -105,8 +102,7 @@ function waUpdateCounters() {
     set(`wm-d-${i}`, `${(it.desc || '').length}/${WA_LIMITS.menuDesc}`);
   });
   [['menuBody', WA_LIMITS.menuBody], ['listBtn', WA_LIMITS.listBtn],
-    ['askMsg', WA_LIMITS.askMsg], ['transferBtn', WA_LIMITS.btnTitle], ['joinMsg', WA_LIMITS.joinMsg], ['endBtn', WA_LIMITS.btnTitle],
-    ['sharePrompt', WA_LIMITS.shareText], ['nonPhTip', WA_LIMITS.shareText], ['retryTip', WA_LIMITS.shareText]].forEach(([k, max]) => {
+    ['askMsg', WA_LIMITS.askMsg], ['transferBtn', WA_LIMITS.btnTitle], ['joinMsg', WA_LIMITS.joinMsg], ['endBtn', WA_LIMITS.btnTitle]].forEach(([k, max]) => {
     set(`wc-${k}`, ` ${(cfg[k] || '').length}/${max}`);
     const e = document.getElementById(`wce-${k}`);
     if (e) e.textContent = (cfg[k] || '').length > max ? `最多 ${max} 字符` : '';
@@ -148,7 +144,7 @@ function waTextField(k, label, hint, opts = {}) {
     ? `<textarea class="textarea" rows="${opts.rows || 2}" oninput="setText('${k}',this.value)">${esc(cfg[k] || '')}</textarea>`
     : `<input class="input" style="max-width:${opts.w || 360}px" value="${esc(cfg[k] || '')}" oninput="setText('${k}',this.value)" />`;
   return `<div class="field">
-    <label class="field-label">${label}${opts.req ? '<span class="req">*</span>' : ''}<span class="counter" id="wc-${k}"> ${(cfg[k] || '').length}/${max}</span></label>
+    <label class="field-label">${label}${opts.req ? '<span class="req">*</span>' : ''}${opts.scope ? scopeMark(opts.scope[0], opts.scope[1]) : ''}<span class="counter" id="wc-${k}"> ${(cfg[k] || '').length}/${max}</span></label>
     ${ctl}
     <div class="field-error" id="wce-${k}"></div>
     <div class="field-hint">${hint}</div>
@@ -168,15 +164,15 @@ function renderWa() {
       <div class="mc-main">
         <div id="mc-errs"></div>
         <section class="card">
-          <h4 class="card-title">菜单</h4>
-          <div class="field-hint" style="margin-bottom:10px">WhatsApp 没有常驻菜单。这里配置的菜单以「列表消息」发送：用户点页面中事件为「打开菜单」的按钮或发送关键词时收到。对所有用户、所有对话流相同；点击只做固定路由，不重新匹配策略。最多 ${WA_LIMITS.menuItems} 项，不支持 URL（需要链接时指向一个 URL 页面）。</div>
+          <h4 class="card-title">菜单${scopeMark(11, 'WhatsApp 新增：菜单列表 ≤10 项（页面 / 对话流 / 事件，不支持 URL），入口为「打开菜单」按钮与关键词')}</h4>
+          <div class="field-hint" style="margin-bottom:10px">WhatsApp 没有常驻菜单。这里配置的菜单以「列表消息」发送：用户点页面中事件为「打开菜单」的按钮或发送关键词时收到。对所有用户、所有对话流相同；点击只做固定路由，不重新匹配策略。最多 ${WA_LIMITS.menuItems} 项，不支持 URL（需要链接时指向一个 URL 页面）。事件只有「开启客服」；需要分享入口时，菜单项选「页面」指向绑定页面。${scopeMark(16, '菜单项事件去掉「分享手机号」，分享入口改为指向绑定页面')}</div>
           ${has ? waTextField('menuBody', '菜单正文', '菜单列表上方的文字（平台要求列表必须有正文）', { max: WA_LIMITS.menuBody, area: true, req: true }) : ''}
           <label class="field-label">菜单项<span class="counter">${cfg.items.length}/${WA_LIMITS.menuItems}，可拖动或上移 / 下移排序</span></label>
           <div class="mc-list" id="wa-menu-list">${waItemRows()}</div>
           <button class="btn btn-outline" type="button" onclick="addItem()" ${cfg.items.length >= WA_LIMITS.menuItems ? 'disabled' : ''}>添加菜单项</button>
           ${has ? `<div style="margin-top:16px">
           <div class="field">
-            <label class="field-label">关键词<span class="counter">${cfg.keywords.length}/${WA_LIMITS.keywords}</span></label>
+            <label class="field-label">关键词${scopeMark(12, '新增：关键词默认 menu，同时识别 /menu；≤10 个，不得与来源名称相同')}<span class="counter">${cfg.keywords.length}/${WA_LIMITS.keywords}</span></label>
             <div class="wa-tags">${cfg.keywords.map((k, i) => `<span class="msel-tag"><span class="msel-tag-text">${esc(k)}</span><button type="button" class="msel-tag-remove" onclick="waDelKeyword(${i})">×</button></span>`).join('')}
               <input class="input wa-tag-input" id="kw-input" placeholder="输入后回车添加" maxlength="40" onkeydown="if(event.key==='Enter'){event.preventDefault();waAddKeyword()}" ${cfg.keywords.length >= WA_LIMITS.keywords ? 'disabled' : ''} />
               <button class="btn btn-outline btn-sm" type="button" onclick="waAddKeyword()">添加</button></div>
@@ -185,11 +181,11 @@ function renderWa() {
           </div></div>` : ''}
         </section>
         <section class="card" style="margin-top:16px">
-          <h4 class="card-title">列表</h4>
+          <h4 class="card-title">列表${scopeMark(12, '新增：列表入口按钮文案（默认 Options），兼作列表分组标题')}</h4>
           ${waTextField('listBtn', '列表入口按钮文案', '回复按钮超过 3 个、或发送菜单时，展开列表的按钮文字；同时作为列表分组标题。页面列表与菜单列表共用。', { max: WA_LIMITS.listBtn, req: true, w: 240 })}
         </section>
         <section class="card" style="margin-top:16px">
-          <h4 class="card-title">文字处理与客服</h4>
+          <h4 class="card-title">文字处理与客服${scopeMark('13、15', 'WhatsApp 新增：直接转客服 / 先询问；接入消息附一次「结束会话」按钮；客服超时时长；结束后进入对话流')}</h4>
           <div class="field">
             <label class="field-label">直接转客服</label>
             <div class="radio-group">${radio('wa-bound', 1, '直接转人工客服', 'setField(\'boundToSupport\', true)', cfg.boundToSupport)}${radio('wa-bound', 0, '先询问，用户确认后再转', 'setField(\'boundToSupport\', false)', !cfg.boundToSupport)}</div>
@@ -198,10 +194,10 @@ function renderWa() {
           ${cfg.boundToSupport ? '' : `
           ${waTextField('askMsg', '询问消息', '最多 200 字符。用户打字后机器人先回复这条消息，请写成问句并提示点击下方按钮。', { max: WA_LIMITS.askMsg, area: true, req: true })}
           ${waTextField('transferBtn', '转接按钮文案', '最多 20 字符。回复按钮；点击后开启客服，并把最近 10 条输入一并发给客服。', { max: WA_LIMITS.btnTitle, req: true, w: 240 })}`}
-          ${waTextField('joinMsg', '接入消息', '开启客服后发给用户的第一条消息，最多 200 字符；附「结束会话」按钮，客服会话中仅此一条带按钮。', { max: WA_LIMITS.joinMsg, area: true, req: true })}
+          ${waTextField('joinMsg', '接入消息', '开启客服后发给用户的第一条消息，最多 200 字符；附「结束会话」按钮，客服会话中仅此一条带按钮。', { max: WA_LIMITS.joinMsg, area: true, req: true, scope: [15, '接入消息附一次「结束会话」按钮，坐席回复不附'] })}
           ${waTextField('endBtn', '结束会话按钮文案', '附在接入消息下的按钮，最多 20 字符；坐席回复原样发出，不附按钮；用户点历史上的该按钮时，会话已结束则按过期按钮处理。', { max: WA_LIMITS.btnTitle, req: true, w: 240 })}
           <div class="field">
-            <label class="field-label">客服超时时长（分钟）<span class="req">*</span></label>
+            <label class="field-label">客服超时时长（分钟）<span class="req">*</span>${scopeMark(10, '新增「客服超时时长」，默认 20 分钟（5~120），替代固定 10 分钟')}</label>
             <input class="input" id="mc-timeout" type="number" min="5" max="120" step="1" style="max-width:160px" value="${esc(cfg.supportTimeout)}" oninput="setTimeoutVal(this.value)" />
             <div class="field-error" id="err-timeout">${esc(timeoutError(cfg.supportTimeout))}</div>
             <div class="field-hint">超时自动结束客服会话：最后一条消息（用户或坐席）后 N 分钟无新消息，自动关闭会话、通知 Sobot、进入结束后对话流。默认 20，范围 5~120。</div>
@@ -212,14 +208,8 @@ function renderWa() {
             <div class="field-hint">用户点结束、超时、坐席结束三种情况都进入该对话流首页。</div>
           </div>
         </section>
-        <section class="card" style="margin-top:16px">
-          <h4 class="card-title">分享手机号</h4>
-          ${waTextField('sharePrompt', '分享提示文案', '分享联系方式消息的正文，最多 1024 字符；首次发送及打字 / 名片等未分享时重发均用此文案。', { max: WA_LIMITS.shareText, area: true, req: true })}
-          ${waTextField('nonPhTip', '非 PH 号码提示', '分享的号码不是菲律宾号码时的正文，最多 1024 字符；随消息附分享联系方式按钮。', { max: WA_LIMITS.shareText, area: true, req: true })}
-          ${waTextField('retryTip', '重试提示', '连续 3 次未分享成功后发送，最多 1024 字符；附「分享手机号」回复按钮（Share Phone）。', { max: WA_LIMITS.shareText, area: true, req: true })}
-        </section>
       </div>
-      <aside class="mc-side"><div class="viber-preview-caption">WhatsApp 预览</div><div id="mc-preview"></div></aside>
+      <aside class="mc-side"><div class="viber-preview-caption">WhatsApp 预览${scopeMark(11, '预览菜单列表、先询问、客服接入')}</div><div id="mc-preview"></div></aside>
     </div>`;
   renderErrors();
   renderPreview();
@@ -266,20 +256,12 @@ function waPreviewHtml() {
   const bot = (DB.bots || []).find(b => b.id === filters.bot);
   const has = cfg.items.length > 0;
   let body = '';
-  const shareBtn = '<div class="wa-btns"><button class="wa-btn wa-btn-share" type="button">📞 Share phone number</button></div>';
   if (sim === 'ask') {
     body = waPvOut('How do I withdraw?') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.askMsg)}</div>${waPvBtns([cfg.transferBtn])}</div>`
       + '<div class="wa-sysnote">用户点转接按钮才转人工；不点继续打字会再次回复询问消息</div>';
   } else if (sim === 'support') {
     body = waPvOut(cfg.transferBtn || 'Chat with Agent') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.joinMsg)}</div>${waPvBtns([cfg.endBtn || 'End Chat'])}</div>`
       + waPvIn('Hi, this is Anna from support. How can I help you?') + `<div class="wa-sysnote">坐席回复原样发出，不附按钮；最后一条消息后 ${esc(cfg.supportTimeout)} 分钟无新消息自动结束，进入「${esc(flowById(cfg.endFlowId)?.name || '结束后对话流')}」</div>`;
-  } else if (sim === 'share') {
-    body = `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.sharePrompt)}</div>${shareBtn}</div>` + waPvOut('09171234567')
-      + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.sharePrompt)}</div>${shareBtn}</div><div class="wa-sysnote">打字 / 名片不算分享，重发分享提示文案（计 1 次）</div>`;
-  } else if (sim === 'nonph') {
-    body = waPvOut('📇 +1 415 555 0101') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.nonPhTip)}</div>${shareBtn}</div>`;
-  } else if (sim === 'retry') {
-    body = `<div class="wa-sysnote">连续 3 次未分享成功：停止自动重发</div><div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.retryTip)}</div>${waPvBtns(['Share Phone'])}</div>`;
   } else if (has) {
     body = waPvOut(cfg.keywords[0] || 'menu') + `<div class="wa-msg"><div class="wa-bubble">${waPvFmt(cfg.menuBody)}<div class="wa-list-entry">☰ ${esc(cfg.listBtn || 'Options')}</div>
       <div class="wa-sheet"><div class="wa-sheet-title">${esc(cfg.listBtn || 'Options')}</div>${cfg.items.map(it => `<div class="wa-row"><div><div class="wa-row-t">${esc(it.title || '未命名')}</div>${it.desc ? `<div class="wa-row-d">${esc(it.desc)}</div>` : ''}</div><span class="wa-radio"></span></div>`).join('')}</div></div></div>`;
@@ -291,9 +273,6 @@ function waPreviewHtml() {
       <option value="">菜单列表（用户发关键词）</option>
       ${cfg.boundToSupport ? '' : `<option value="ask"${sim === 'ask' ? ' selected' : ''}>已绑定用户打字（先询问）</option>`}
       <option value="support"${sim === 'support' ? ' selected' : ''}>客服接入</option>
-      <option value="share"${sim === 'share' ? ' selected' : ''}>分享手机号（打字未分享）</option>
-      <option value="nonph"${sim === 'nonph' ? ' selected' : ''}>分享了非 PH 号码</option>
-      <option value="retry"${sim === 'retry' ? ' selected' : ''}>3 次未成功（重试提示）</option>
     </select></label></div>
     <div class="viber-chat wa-chat" style="min-height:420px">
       <div class="viber-chat-head wa-head"><span class="avatar">${esc((bot?.botName || 'B').slice(0, 1).toUpperCase())}</span><div class="meta"><div class="name">${esc(bot?.botName || 'Bot')}</div><div class="sub">WhatsApp</div></div></div>

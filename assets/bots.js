@@ -345,8 +345,8 @@ function openBotEdit(id) {
       <div class="field-error" id="be-msurl-err"></div>
       <div class="field-hint">Messenger 来源链接的前缀，生成 <code>{地址}?ref={来源 code}</code>；不填时使用 Page ID（https://m.me/{Page ID}）；示例 https://m.me/BingoPlusBot</div>
     </div>` : '<div class="field-hint">该 Bot 未开通 Messenger，无需配置 m.me 地址</div>'}
-    ${(bot.platforms || []).includes('vb') ? `<div class="field"><label class="field-label">Viber chatURI（系统已存）</label><input class="input" value="${esc(bot.vbUri || '')}" disabled /><div class="field-hint">Viber 来源链接 viber://pa?chatURI={URI}&amp;context={来源 code} 使用此值</div></div>` : ''}
-    ${(bot.platforms || []).includes('wa') ? `<div class="field"><label class="field-label">WhatsApp 号码（系统按 Bot 自动获取）</label><input class="input" value="${esc(bot.waPhone || '号码获取失败，请稍后重试')}" disabled /><div class="field-hint">WhatsApp 来源链接 https://wa.me/{号码}?text={来源名称} 使用此号码（去掉 + 号）</div></div>` : ''}`;
+    ${(bot.platforms || []).includes('vb') ? `<div class="field"><label class="field-label">Viber chatURI（系统已存）${scopeMark(3, '只读展示系统已存 chatURI，用于生成 Viber 来源链接')}</label><input class="input" value="${esc(bot.vbUri || '')}" disabled /><div class="field-hint">Viber 来源链接 viber://pa?chatURI={URI}&amp;context={来源 code} 使用此值</div></div>` : ''}
+    ${(bot.platforms || []).includes('wa') ? `<div class="field"><label class="field-label">WhatsApp 号码（系统按 Bot 自动获取）${scopeMark('2、4', '只读：wa.me 号码由系统按 Bot（phone_number_id）自动获取，用于生成 WhatsApp 来源链接')}</label><input class="input" value="${esc(bot.waPhone || '号码获取失败，请稍后重试')}" disabled /><div class="field-hint">WhatsApp 来源链接 https://wa.me/{号码}?text={来源名称} 使用此号码（去掉 + 号）</div></div>` : ''}`;
   openDrawer('be-drawer');
   refreshIcons();
 }

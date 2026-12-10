@@ -262,12 +262,12 @@ function headerHtml() {
   const wa = isWaCfg();
   const pub = cfg ? (wa ? getWaCfgPub(filters.pl, filters.bot) : getMsCfgPub(filters.pl, filters.bot)) : null;
   const desc = !filters.platform ? '合并 Messenger 与 WhatsApp 的 Bot 级配置；先选择平台和 Bot，页面只显示该平台的配置项'
-    : wa ? '按 Bot 配置 WhatsApp 菜单（列表消息）、关键词、系统自动追加的文案、客服与分享手机号；对该 Bot 下所有对话流生效，发布后立即生效'
+    : wa ? '按 Bot 配置 WhatsApp 菜单（列表消息）、关键词、列表入口按钮文案、文字处理与客服；分享手机号的文案在对话流绑定页配置；对该 Bot 下所有对话流生效，发布后立即生效'
     : '按 Bot 配置底部菜单（Persistent Menu）、键盘默认状态和用户发文字的处理；对该 Bot 下所有对话流生效';
   return `
     <div class="page-header">
       <div>
-        <h1 class="page-title">IM Bot 配置</h1>
+        <h1 class="page-title">IM Bot 配置${scopeMark(10, '原「Messenger Bot 配置」改名合并：选产品线 + 平台 + Bot，按平台显示配置项')}</h1>
         <p class="page-desc">${desc}</p>
       </div>
       <div class="page-header-actions">
@@ -278,7 +278,7 @@ function headerHtml() {
     <section class="card filter-card">
       <div class="filter-row">
         <div class="filter-item"><span class="filter-label">产品线</span><select class="select" id="f-pl" onchange="onPl()">${productLineOptions(filters.pl)}</select></div>
-        <div class="filter-item"><span class="filter-label">平台</span><select class="select" id="f-platform" onchange="onPlatform()"><option value="">请选择平台</option>${CFG_PLATFORMS.filter(x => botsByScope(filters.pl, x).length).map(x => optionHtml(x, x, filters.platform)).join('')}</select></div>
+        <div class="filter-item"><span class="filter-label">平台${scopeMark(10, '新增平台选择（messenger / whatsapp），默认空；只列当前产品线下有 Bot 的平台；有未发布修改切换时二次确认')}</span><select class="select" id="f-platform" onchange="onPlatform()"><option value="">请选择平台</option>${CFG_PLATFORMS.filter(x => botsByScope(filters.pl, x).length).map(x => optionHtml(x, x, filters.platform)).join('')}</select></div>
         <div class="filter-item"><span class="filter-label">Bot</span><select class="select" id="f-bot" ${filters.platform ? '' : 'disabled'} onchange="onBot()">${filters.platform ? botOptions(filters.pl, filters.bot, filters.platform) : '<option value="">请选择 Bot</option>'}</select></div>
         <div class="filter-item"><span class="filter-label">状态</span>${!cfg ? '<span class="tag">-</span>' : pub ? `<span class="tag tag-success">已发布 ${esc(pub.publishedAt || '')}</span>${dirty ? '<span class="tag" style="margin-left:6px">有未发布修改</span>' : ''}` : '<span class="tag">未发布</span>'}</div>
       </div>
@@ -313,7 +313,7 @@ function render() {
             <div class="field-hint">仅在用户处于客服会话时显示，且只有这一项；会话结束后恢复上面的底部菜单。用户点击后关闭客服会话、恢复菜单和键盘，再进入下面选择的对话流（必填，只能选对话流）。它不是主菜单里的菜单项。</div>
           </div>
           <div class="field">
-            <label class="field-label">客服超时时长（分钟）<span class="req">*</span></label>
+            <label class="field-label">客服超时时长（分钟）<span class="req">*</span>${scopeMark(10, 'Messenger 新增「客服超时时长」，默认 20 分钟（5~120），替代固定 10 分钟')}</label>
             <input class="input" id="mc-timeout" type="number" min="5" max="120" step="1" style="max-width:160px" value="${esc(cfg.supportTimeout)}" oninput="setTimeoutVal(this.value)" />
             <div class="field-error" id="err-timeout">${esc(timeoutError(cfg.supportTimeout))}</div>
             <div class="field-hint">超时自动结束客服会话：最后一条消息（用户或坐席）后 N 分钟无新消息，自动关闭会话、通知 Sobot、进入上面的「结束后进入对话流」；替代原固定 10 分钟。默认 20，范围 5~120。</div>

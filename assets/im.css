@@ -656,3 +656,34 @@ html, body { height: 100%; }
 .wa-tag-input { width: 180px !important; min-width: 0; }
 .sc-name-lock { cursor: not-allowed; }
 .link-clip { display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+
+/* ---------------- 本期功能标注（WA PRD 第五章需求序号） ---------------- */
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.scope-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); cursor: pointer; user-select: none; white-space: nowrap; }
+.scope-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.scope-switch { position: relative; width: 28px; height: 16px; border-radius: 8px; background: #C9CDD4; transition: background .15s; flex: none; }
+.scope-switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .15s; }
+.scope-toggle input:checked + .scope-switch { background: #F5761A; }
+.scope-toggle input:checked + .scope-switch::after { left: 14px; }
+.scope-legend { display: none; align-items: center; gap: 6px; font-size: 12px; color: #A4500C; background: #FFF4EB; border: 1px solid #FFD3B0; border-radius: 12px; padding: 2px 4px 2px 10px; max-width: 620px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.scope-on .scope-legend:not([hidden]) { display: inline-flex; }
+.scope-legend-sw { width: 10px; height: 10px; border-radius: 3px; background: #F5761A; flex: none; }
+.scope-legend-x { border: none; background: none; color: #A4500C; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; }
+.scope-mark { display: none; }
+html.scope-on .scope-mark {
+  display: inline-flex; align-items: center; vertical-align: middle; margin-left: 6px;
+  height: 16px; padding: 0 5px; border-radius: 4px; background: #F5761A; color: #fff;
+  font-size: 10px; font-weight: 600; line-height: 16px; white-space: nowrap; cursor: help; font-style: normal; letter-spacing: 0;
+}
+html.scope-on .scope-mark::before { content: "本期·需求 " attr(data-req); }
+html.scope-on th .scope-mark, html.scope-on .sub-item .scope-mark { height: 14px; line-height: 14px; padding: 0 4px; margin-left: 4px; }
+html.scope-on .sub-item .scope-mark::before { content: "本期·" attr(data-req); }
+/* 虚线框：自动框住带徽标的字段 / 筛选项 / 卡片 / 表头 */
+html.scope-on :is(.field, .filter-item, th, section.card, .wa-mc-item):has(> .scope-mark, > .field-label > .scope-mark, > .filter-label > .scope-mark, > .card-title > .scope-mark),
+html.scope-on .scope-box { outline: 1px dashed #F5A15F; outline-offset: 4px; border-radius: 4px; }
+html.scope-on th:has(> .scope-mark) { outline-offset: -3px; }
+#scope-tip { position: fixed; z-index: 9999; display: none; max-width: 420px; padding: 6px 10px; border-radius: 6px; background: #2B2F36; color: #fff; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 12px rgba(0,0,0,.2); pointer-events: none; }
+#scope-tip.show { display: block; }
+/* 筛选项徽标悬浮在标签上方，不占宽度，避免筛选行换行 */
+html.scope-on .filter-item:has(> .filter-label > .scope-mark) { position: relative; }
+html.scope-on .filter-label .scope-mark { position: absolute; top: -11px; left: -4px; margin: 0; height: 14px; line-height: 14px; padding: 0 4px; z-index: 1; }
