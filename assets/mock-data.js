@@ -1,6 +1,6 @@
 /* IM Bot 用户分层 v0.4 — 内存 + sessionStorage mock */
 
-const STORE_KEY = 'im-bot-layering-v29-wa';
+const STORE_KEY = 'im-bot-layering-v30-wa';
 
 const PRODUCT_LINES = [
   { id: 'digiplus', name: 'digiplus' },
@@ -21,7 +21,7 @@ const WA_LIMITS = {
   textBody: 4096, btnBody: 1024, cards: 10, carouselCardText: 160, carouselNewlines: 2,
   textReplies: 10, singleReplies: 3, carouselReplies: 2, btnTitle: 20, btnDesc: 72,
   menuItems: 10, menuTitle: 24, menuDesc: 72, menuBody: 1024, keywords: 10, keywordLen: 20,
-  listBtn: 20, urlTip: 100, sceneName: 60, askMsg: 200, joinMsg: 200, shareText: 1024
+  listBtn: 20, sceneName: 60, askMsg: 200, joinMsg: 200, shareText: 1024
 };
 const WA_EVENTS = [
   { value: 'Support', label: '开启客服' },
@@ -553,7 +553,7 @@ const SEED = {
         }),
         makePage('wa_deposit', '充值（URL 页面）', '过渡', {
           order: 3, waType: 'text', btnType: 'url',
-          text: 'Tap the button below to top up. Deposits arrive within 1 minute.',
+          text: 'Tap the button below to top up. Deposits arrive within 1 minute.\nReply "menu" to see the menu.',
           urlBtn: { text: 'Deposit Now', url: 'https://bp.com/deposit?mid={memberId}' }
         })
       ]
@@ -752,7 +752,6 @@ const SEED = {
       menuBtn: 'Menu',
       keywords: ['menu', '0'],
       listBtn: 'Options',
-      urlTip: 'Reply "menu" to see the menu',
       boundToSupport: false,
       askMsg: 'Do you need help from our support team? Tap the button below.',
       transferBtn: 'Chat with Agent',
@@ -1056,7 +1055,6 @@ function defaultWaCfg() {
     menuBtn: 'Menu',
     keywords: ['menu'],
     listBtn: 'Options',
-    urlTip: '',
     boundToSupport: false,
     askMsg: 'Do you need help from our support team? Tap the button below.',
     transferBtn: 'Chat with Agent',

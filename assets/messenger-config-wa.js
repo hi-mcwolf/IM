@@ -10,23 +10,6 @@ function waSceneNames() {
   return DB.scenes.filter(s => s.platform === 'whatsapp' && s.productLineId === filters.pl && s.botId === filters.bot).map(s => s.name);
 }
 
-/* 提示文案修改后：已有 URL 页面正文 + 提示文案 > 1024 的页面（发布时列出并禁止发布） */
-function waUrlOverflowPages(c) {
-  const tip = (c.urlTip || '').trim();
-  if (!tip) return [];
-  const out = [];
-  DB.flows.filter(f => f.platform === 'whatsapp' && f.productLineId === filters.pl && f.botId === filters.bot).forEach(f => {
-    (f.pages || []).forEach(p => {
-      if (p.btnType !== 'url') return;
-      const body = p.text || '';
-      let len = body.length + (body ? 1 : 0) + tip.length;
-      const single = p.waType === 'card' && !(p.moreCards || []).length;
-      if (single && p.cardText) len += p.cardText.length + 1;
-      if (len > WA_LIMITS.btnBody) out.push(`${f.name} / ${p.name || p.id}（${len} 字符）`);
-    });
-  });
-  return out;
-}
 
 function waKeywordError(k, list, skipIdx) {
   const v = String(k || '').trim();
@@ -65,9 +48,6 @@ function waValidate(c) {
   }
   if (!c.listBtn.trim()) errs.push('请填写列表入口按钮文案');
   else if (c.listBtn.length > L.listBtn) errs.push(`列表入口按钮文案：最多 ${L.listBtn} 字符`);
-  if (c.urlTip.length > L.urlTip) errs.push(`URL 页面提示文案：最多 ${L.urlTip} 字符`);
-  const over = waUrlOverflowPages(c);
-  if (over.length) errs.push(`以下 URL 页面正文 + 提示文案超过 1024 字符，请先缩短正文或提示文案：${over.join('；')}`);
   if (!c.boundToSupport) {
     if (!c.askMsg.trim()) errs.push('请填写询问消息');
     else if (c.askMsg.length > L.askMsg) errs.push(`询问消息最多 ${L.askMsg} 字符`);
@@ -124,7 +104,7 @@ function waUpdateCounters() {
     set(`wm-t-${i}`, `${it.title.length}/${WA_LIMITS.menuTitle}`);
     set(`wm-d-${i}`, `${(it.desc || '').length}/${WA_LIMITS.menuDesc}`);
   });
-  [['menuBody', WA_LIMITS.menuBody], ['listBtn', WA_LIMITS.listBtn], ['urlTip', WA_LIMITS.urlTip],
+  [['menuBody', WA_LIMITS.menuBody], ['listBtn', WA_LIMITS.listBtn],
     ['askMsg', WA_LIMITS.askMsg], ['transferBtn', WA_LIMITS.btnTitle], ['joinMsg', WA_LIMITS.joinMsg], ['endBtn', WA_LIMITS.btnTitle],
     ['sharePrompt', WA_LIMITS.shareText], ['nonPhTip', WA_LIMITS.shareText], ['retryTip', WA_LIMITS.shareText]].forEach(([k, max]) => {
     set(`wc-${k}`, ` ${(cfg[k] || '').length}/${max}`);
@@ -205,9 +185,8 @@ function renderWa() {
           </div></div>` : ''}
         </section>
         <section class="card" style="margin-top:16px">
-          <h4 class="card-title">系统自动追加的文案</h4>
+          <h4 class="card-title">列表</h4>
           ${waTextField('listBtn', '列表入口按钮文案', '回复按钮超过 3 个、或发送菜单时，展开列表的按钮文字；同时作为列表分组标题。页面列表与菜单列表共用。', { max: WA_LIMITS.listBtn, req: true, w: 240 })}
-          ${waTextField('urlTip', 'URL 页面提示文案', '填写后自动追加到所有 URL 页面正文末尾；请确保文案中的关键词已在上方关键词中。不填不追加。修改后，已有 URL 页面正文 + 提示文案超过 1024 的，发布时列出这些页面并禁止发布。', { max: WA_LIMITS.urlTip, w: 480 })}
         </section>
         <section class="card" style="margin-top:16px">
           <h4 class="card-title">文字处理与客服</h4>

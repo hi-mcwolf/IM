@@ -27,7 +27,7 @@ function waModel(p, cfg) {
   const isCarousel = isCard && cards.length > 1;
   const bt = p.btnType || 'reply';
   const own = waSorted(p.cardButtons);
-  const tip = (cfg.urlTip || '').trim();
+  const tip = '';  // URL 页面提示文案已取消（PRD 12-09）
   const m = { isCard, isCarousel, cards, btnType: bt, own, menuAppend: false, menuNote: '', kind: 'text', tip: '', limit: WA_LIMITS.textBody };
   const body = p.text || '';
   if (bt === 'url' && tip) m.tip = tip;
@@ -225,6 +225,7 @@ function waPageFieldsHtml(p) {
       <textarea class="textarea" id="pg-text" rows="5" placeholder="${carousel ? '轮播主消息，必填' : (isCard ? '单卡选填，与卡片文字合并显示' : '请输入正文')}，支持 {nickname} 等占位符">${esc(p.text || '')}</textarea>
       <div class="field-error" id="err-pg-text"></div>
       <div class="field-hint">建议一屏内看完（约 300 字）</div>
+      ${p.btnType === 'url' ? '<div class="field-hint wa-warn" id="wa-url-hint">本页只有链接按钮，建议在正文中写明如何继续，例如 Reply "menu" to see the menu</div>' : ''}
       <div class="field-hint" id="wa-body-hint"></div>
     </div>`;
   if (!isCard) return typeSel + waBtnAreaHtml(p, 0) + waAutoBoxHtml();
@@ -252,7 +253,7 @@ function waPageFieldsHtml(p) {
 }
 
 function waAutoBoxHtml() {
-  return `<div class="field"><label class="field-label">系统自动追加</label><div class="wa-auto" id="wa-auto-hints"></div></div>`;
+  return `<div class="field"><label class="field-label">系统说明</label><div class="wa-auto" id="wa-auto-hints"></div></div>`;
 }
 
 function waAutoHints(p, cfg, m) {
@@ -260,7 +261,6 @@ function waAutoHints(p, cfg, m) {
   const menuOn = waMenuOn(cfg);
   if (!menuOn) out.push('该 Bot 未在「IM Bot 配置」配置菜单：「打开菜单」事件不可选');
   else out.push('系统不自动追加菜单按钮；需要菜单入口时，添加回复按钮并选事件「打开菜单」');
-  if (m.btnType === 'url') out.push(cfg.urlTip ? `URL 页面提示文案「${esc(cfg.urlTip)}」换行追加到正文末尾，计入正文长度` : 'IM Bot 配置未填 URL 页面提示文案，不追加');
   if (m.kind === 'list') out.push(`以列表发送：入口按钮与分组标题为「${esc(cfg.listBtn || 'Options')}」（IM Bot 配置）；按钮描述作为行描述显示`);
   return out.map(t => `<div>· ${t}</div>`).join('');
 }
