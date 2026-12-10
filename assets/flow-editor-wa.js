@@ -1,4 +1,4 @@
-/* 对话流编辑器 · WhatsApp（WA PRD 6.3）：消息类型 / 按钮类型二选一 / 动态正文上限 / 卡片与轮播 / 自动追加菜单按钮与 URL 提示文案 / 预览 */
+/* 对话流编辑器 · WhatsApp（WA PRD 6.3）：消息类型 / 按钮类型二选一 / 动态正文上限 / 卡片与轮播 / 分享手机号单按钮页 / 预览 */
 
 let waListOpen = false;   // 预览：列表展开态
 let waMenuShown = false;  // 预览：点了菜单按钮，追加菜单列表消息
@@ -276,7 +276,6 @@ function waAutoHints(p, cfg, m) {
   const out = [];
   const menuOn = waMenuOn(cfg);
   if (!menuOn) out.push('该 Bot 未在「IM Bot 配置」配置菜单：「打开菜单」事件不可选');
-  else out.push('系统不自动追加菜单按钮；需要菜单入口时，添加回复按钮并选事件「打开菜单」');
   if (m.kind === 'list') out.push(`以列表发送：入口按钮与分组标题为「${esc(cfg.listBtn || 'Options')}」（IM Bot 配置）；按钮描述作为行描述显示`);
   if (m.kind === 'share') out.push('分享联系方式消息 = 本页正文 + WhatsApp 官方「分享手机号」按钮（按钮文字由 WhatsApp 显示，回复按钮文案不发送）');
   if (m.kind === 'share' || m.shareMulti) out.push(WA_SHARE_FAIL_NOTE);
@@ -361,7 +360,7 @@ function waUpdatePageErrors() {
     bhint.style.display = t ? '' : 'none';
   }
   const auto = document.getElementById('wa-auto-hints');
-  if (auto) auto.innerHTML = waAutoHints(p, cfg, m);
+  if (auto) { const h = waAutoHints(p, cfg, m); auto.innerHTML = h; if (auto.parentElement) auto.parentElement.style.display = h ? '' : 'none'; }
   const bad = issues.some(i => i.level === 'err');
   const btn = document.getElementById('pageSaveBtn');
   if (btn) btn.disabled = bad;
