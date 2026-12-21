@@ -1,6 +1,6 @@
 /* IM Bot 用户分层 v0.4 — 内存 + sessionStorage mock */
 
-const STORE_KEY = 'im-bot-layering-v31-wa';
+const STORE_KEY = 'im-bot-layering-v32-wa';
 
 const PRODUCT_LINES = [
   { id: 'digiplus', name: 'digiplus' },
@@ -18,7 +18,7 @@ const PLATFORM_BOT_KEYS = { viber: 'vb', telegram: 'tg', messenger: 'ms', whatsa
 
 /* WhatsApp 渠道能力约束（WA PRD 4.8 / 6.3） */
 const WA_LIMITS = {
-  textBody: 4096, btnBody: 1024, cards: 10, carouselCardText: 160, carouselNewlines: 2,
+  textBody: 2700, btnBody: 1024, cards: 10, carouselCardText: 160, carouselNewlines: 2,
   textReplies: 10, singleReplies: 3, carouselReplies: 2, btnTitle: 20, btnDesc: 72,
   menuItems: 10, menuTitle: 24, menuDesc: 72, menuBody: 1024, keywords: 10, keywordLen: 20,
   listBtn: 20, sceneName: 60, askMsg: 200, joinMsg: 200

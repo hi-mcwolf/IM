@@ -236,7 +236,7 @@ function waPageFieldsHtml(p) {
       <div class="field-hint">二选一：一次点击只发一条消息。回复按钮点击后回传系统；URL 按钮打开链接，不回传系统</div>
     </div>
     <div class="field">
-      <label class="field-label">正文${!isCard || carousel ? '<span class="req">*</span>' : ''}${scopeMark(8, '正文上限随渲染形态变化（4096 / 1024 / 轮播主消息 1024），超限禁止保存')}<span class="counter" id="cnt-pg-text"></span></label>
+      <label class="field-label">正文${!isCard || carousel ? '<span class="req">*</span>' : ''}${scopeMark(8, '正文上限随渲染形态变化（2700 / 1024 / 轮播主消息 1024），超限禁止保存')}<span class="counter" id="cnt-pg-text"></span></label>
       <textarea class="textarea" id="pg-text" rows="5" placeholder="${carousel ? '轮播主消息，必填' : (isCard ? '单卡选填，与卡片文字合并显示' : '请输入正文')}，支持 {nickname} 等占位符">${esc(p.text || '')}</textarea>
       <div class="field-error" id="err-pg-text"></div>
       <div class="field-hint">建议一屏内看完（约 300 字）</div>
