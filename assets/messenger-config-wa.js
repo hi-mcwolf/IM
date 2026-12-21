@@ -68,7 +68,7 @@ function waValidate(c) {
 function waSetItem(i, k, v, rerender) {
   const it = cfg.items[i];
   it[k] = v;
-  if (k === 'action') { it.flowId = ''; it.pageId = ''; it.eventType = ''; }
+  if (k === 'action') { it.flowId = ''; it.pageId = ''; it.eventType = ''; if (v === 'Event') it.needLogin = true; else if (it.needLogin === undefined) it.needLogin = true; }
   if (k === 'flowId') it.pageId = '';
   dirty = true;
   if (rerender) render(); else { touch(); waUpdateCounters(); }
@@ -76,7 +76,7 @@ function waSetItem(i, k, v, rerender) {
 
 function waAddItem() {
   if (cfg.items.length >= WA_LIMITS.menuItems) { showToast(`最多 ${WA_LIMITS.menuItems} 项`, 'err'); return; }
-  cfg.items.push({ id: nextId('wmi'), title: '', desc: '', action: 'Event', flowId: '', pageId: '', eventType: '' });
+  cfg.items.push({ id: nextId('wmi'), title: '', desc: '', action: 'Event', flowId: '', pageId: '', eventType: '', needLogin: true });
   dirty = true;
   render();
 }
@@ -121,6 +121,15 @@ function waTargetHtml(it, i) {
   return `<select class="select" onchange="setItem(${i},'eventType',this.value,true)"><option value="">请选择事件</option>${WA_MENU_EVENTS.map(e => optionHtml(e.value, e.label, it.eventType)).join('')}</select>`;
 }
 
+function waLoginHtml(it, i) {
+  const isEv = it.action === 'Event';
+  const on = isEv || it.needLogin !== false;
+  return `<div class="wa-login" id="wm-login-${i}"><span class="wa-login-label">是否需要登录${scopeMark(11, '菜单项新增「是否需要登录」：默认是；事件固定为是，不可修改')}</span>
+    <label><input type="radio" name="wm-login-${i}" value="yes"${on ? ' checked' : ''}${isEv ? ' disabled' : ''} onchange="setItem(${i},'needLogin',true)"> 是</label>
+    <label><input type="radio" name="wm-login-${i}" value="no"${on ? '' : ' checked'}${isEv ? ' disabled' : ''} onchange="setItem(${i},'needLogin',false)"> 否</label>
+    ${isEv ? '<span class="field-hint">事件固定需要登录</span>' : ''}</div>`;
+}
+
 function waItemRows() {
   if (!cfg.items.length) return '<div class="table-empty" style="padding:12px">暂无菜单项（未配置菜单：关键词不生效，「打开菜单」事件不可选）</div>';
   return cfg.items.map((it, i) => `
@@ -129,7 +138,7 @@ function waItemRows() {
       <div><input class="input" placeholder="标题，最多 24 字符" value="${esc(it.title)}" oninput="setItem(${i},'title',this.value)" /><div class="counter mc-cnt" id="wm-t-${i}">${it.title.length}/${WA_LIMITS.menuTitle}</div></div>
       <div><input class="input" placeholder="描述（选填），最多 72 字符" value="${esc(it.desc || '')}" oninput="setItem(${i},'desc',this.value)" /><div class="counter mc-cnt" id="wm-d-${i}">${(it.desc || '').length}/${WA_LIMITS.menuDesc}</div></div>
       <select class="select" onchange="setItem(${i},'action',this.value,true)">${WA_MENU_ACTIONS.map(a => optionHtml(a.value, a.label, it.action)).join('')}</select>
-      <div class="mc-target">${waTargetHtml(it, i)}</div>
+      <div class="mc-target">${waTargetHtml(it, i)}${waLoginHtml(it, i)}</div>
       <div class="mc-ops">
         <button class="link-btn" type="button" onclick="moveItem(${i},-1)" ${i === 0 ? 'disabled' : ''}>上移</button>
         <button class="link-btn" type="button" onclick="moveItem(${i},1)" ${i === cfg.items.length - 1 ? 'disabled' : ''}>下移</button>

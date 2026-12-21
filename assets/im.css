@@ -687,3 +687,12 @@ html.scope-on th:has(> .scope-mark) { outline-offset: -3px; }
 /* 筛选项徽标悬浮在标签上方，不占宽度，避免筛选行换行 */
 html.scope-on .filter-item:has(> .filter-label > .scope-mark) { position: relative; }
 html.scope-on .filter-label .scope-mark { position: absolute; top: -11px; left: -4px; margin: 0; height: 14px; line-height: 14px; padding: 0 4px; z-index: 1; }
+
+.wa-login { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12px; flex-wrap: wrap; }
+.wa-login-label { color: var(--text-2); position: relative; }
+.wa-login label { display: inline-flex; align-items: center; gap: 3px; }
+.wa-login .field-hint { margin: 0; }
+.wa-mc-item .mc-target { flex-wrap: wrap; }
+.wa-mc-item .mc-target > .select { flex: 1 1 0; min-width: 0; }
+.wa-mc-item .wa-login { flex: 0 0 100%; flex-wrap: wrap; }
+.wa-mc-item > * { min-width: 0; }

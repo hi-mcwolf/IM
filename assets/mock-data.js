@@ -1,6 +1,6 @@
 /* IM Bot 用户分层 v0.4 — 内存 + sessionStorage mock */
 
-const STORE_KEY = 'im-bot-layering-v32-wa';
+const STORE_KEY = 'im-bot-layering-v33-wa';
 
 const PRODUCT_LINES = [
   { id: 'digiplus', name: 'digiplus' },
@@ -767,10 +767,10 @@ const SEED = {
     'BingoPlus::bot_4': {
       menuBody: 'What can we help you with?',
       items: [
-        { id: 'wmi_1', title: 'Deposit', desc: 'Top up your wallet', action: 'Page', flowId: 'flow_wa_home', pageId: 'wa_deposit', eventType: '' },
-        { id: 'wmi_2', title: 'Promotions', desc: "This week's offers", action: 'Flow', flowId: 'flow_wa_home', pageId: '', eventType: '' },
-        { id: 'wmi_3', title: 'Chat with Agent', desc: '', action: 'Event', flowId: '', pageId: '', eventType: 'Support' },
-        { id: 'wmi_4', title: 'Bind Account', desc: 'Share your phone number', action: 'Page', flowId: 'flow_wa_bind', pageId: 'wa_bind', eventType: '' }
+        { id: 'wmi_1', title: 'Deposit', desc: 'Top up your wallet', action: 'Page', flowId: 'flow_wa_home', pageId: 'wa_deposit', eventType: '', needLogin: true },
+        { id: 'wmi_2', title: 'Promotions', desc: "This week's offers", action: 'Flow', flowId: 'flow_wa_home', pageId: '', eventType: '', needLogin: true },
+        { id: 'wmi_3', title: 'Chat with Agent', desc: '', action: 'Event', flowId: '', pageId: '', eventType: 'Support', needLogin: true },
+        { id: 'wmi_4', title: 'Bind Account', desc: 'Share your phone number', action: 'Page', flowId: 'flow_wa_bind', pageId: 'wa_bind', eventType: '', needLogin: false }
       ],
       menuBtn: 'Menu',
       keywords: ['menu', '0'],
