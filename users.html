@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>用户管理 · Digiplus</title>
-  <link rel="stylesheet" href="assets/styles.css?v=20261210f">
-  <link rel="stylesheet" href="assets/im.css?v=20261210f">
+  <title>IM用户管理 · Digiplus</title>
+  <link rel="stylesheet" href="assets/styles.css?v=20261222a">
+  <link rel="stylesheet" href="assets/im.css?v=20261222a">
 </head>
 <body>
   <div class="app-layout">
@@ -13,25 +13,39 @@
     <div class="app-content">
       <header id="topbar"></header>
       <div class="content-body">
-        <main class="page-main">
-          <div class="page-header">
-            <div>
-              <h1 class="page-title">用户管理</h1>
-              <p class="page-desc">一期范围外，页面占位</p>
-            </div>
-          </div>
-          <div class="card empty-page">功能开发中</div>
-        </main>
+        <main class="page-main" id="content"></main>
       </div>
     </div>
   </div>
+
+  <!-- 变更记录抽屉（PRD 6.3.4） -->
+  <div class="drawer-root" id="chgDrawer">
+    <div class="drawer-mask" data-close></div>
+    <aside class="drawer drawer-lg">
+      <header class="drawer-header">
+        <h3 id="chgDrawerTitle">变更记录</h3>
+        <button class="icon-btn" type="button" data-close aria-label="关闭"><i data-lucide="x"></i></button>
+      </header>
+      <div class="drawer-body" id="chgDrawerBody"></div>
+    </aside>
+  </div>
+
+  <!-- 任务记录抽屉（PRD 6.4.5） -->
+  <div class="drawer-root" id="taskDrawer">
+    <div class="drawer-mask" data-close></div>
+    <aside class="drawer drawer-xl">
+      <header class="drawer-header">
+        <h3>任务记录</h3>
+        <button class="icon-btn" type="button" data-close aria-label="关闭"><i data-lucide="x"></i></button>
+      </header>
+      <div class="drawer-body" id="taskDrawerBody"></div>
+    </aside>
+  </div>
+
+  <div class="um-tip" id="um-tip"></div>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <script src="assets/common.js?v=20261210f"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      initShell('users');
-      showToast('用户管理一期未接入', 'err');
-    });
-  </script>
+  <script src="assets/common.js?v=20261222a"></script>
+  <script src="assets/mock-data.js?v=20261222a"></script>
+  <script src="assets/users.js?v=20261222a"></script>
 </body>
 </html>

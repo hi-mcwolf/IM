@@ -19,7 +19,9 @@ const IM_NAV = [
       { key: 'flows', label: '对话流', href: 'flows.html' },
       { key: 'msconfig', label: 'IM Bot 配置', href: 'messenger-config.html', scope: ['10、20', '原「Messenger Bot 配置」改名为「IM Bot 配置」，合并 Messenger / WhatsApp；权限节点同步改名'] }
     ]
-  }
+  },
+  /* 无 children、带 href 的一级菜单：点击直接打开页面（《IM 渠道订阅管理》6.1.2） */
+  { key: 'users', label: 'IM用户管理', icon: 'users', href: 'users.html' }
 ];
 
 const FLOW_NAV_KEYS = ['flows', 'flow-editor'];
@@ -71,6 +73,15 @@ function renderSidebar(activeKey) {
   host.className = 'sidebar';
 
   const menuHtml = IM_NAV.map(group => {
+    if (!group.children) {
+      const on = group.key === activeKey;
+      return `
+      <div class="menu-group menu-leaf">
+        <a class="sb-item sb-link${on ? ' active' : ''}" href="${group.href}" data-nav="${group.key}">
+          <i data-lucide="${group.icon}"></i>${group.label}
+        </a>
+      </div>`;
+    }
     const childActive = group.children.some(c => c.key === activeKey || (FLOW_NAV_KEYS.includes(activeKey) && c.key === 'flows'));
     const open = childActive ? ' open' : '';
     const items = group.children.map(item => {
