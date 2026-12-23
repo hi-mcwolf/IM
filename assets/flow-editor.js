@@ -184,7 +184,7 @@ function msCardHtml(title, subtitle, image, buttons) {
 }
 
 function msBtn(b) {
-  const jump = b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : '';
+  const jump = b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : rebindClickAttr(b, draft.platform, draft.productLineId, draft.botId);
   return `<button class="ms-card-btn" type="button" ${jump}>${esc(b.text || '按钮')}</button>`;
 }
 
@@ -196,7 +196,7 @@ function messengerPreviewHtml(page, menu) {
   const composerOn = !!simMode || cfg.composerShown;
   const qrs = simMode === 'support' ? [] : ((page && page.quickReplies) || []);
   const simQr = simMode === 'phone' ? '<button class="ms-qr ms-qr-sys" type="button"><span class="ms-qr-ico">☎</span>分享手机号</button>' : '';
-  const qrHtml = (simQr || qrs.length) ? `<div class="ms-qrs">${simQr}${qrs.map(b => `<button class="ms-qr" type="button" ${b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : ''}>${b.image ? `<span class="ms-qr-ico"><img src="${esc(b.image)}" alt="" onerror="this.style.display='none'">图</span>` : ''}${esc(b.text || '按钮')}</button>`).join('')}</div>` : '';
+  const qrHtml = (simQr || qrs.length) ? `<div class="ms-qrs">${simQr}${qrs.map(b => `<button class="ms-qr" type="button" ${b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : rebindClickAttr(b, draft.platform, draft.productLineId, draft.botId)}>${b.image ? `<span class="ms-qr-ico"><img src="${esc(b.image)}" alt="" onerror="this.style.display='none'">图</span>` : ''}${esc(b.text || '按钮')}</button>`).join('')}</div>` : '';
   const isText = page && page.msType === 'text';
   const textBtns = isText ? (page.cardButtons || []).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0)) : [];
   const cards = page && !isText ? [
@@ -267,12 +267,12 @@ function viberPreviewHtml(page, menu) {
 
 function viberCardBtn(b) {
   const isPrimary = (b.style || 'primary') === 'primary';
-  const jump = b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : '';
+  const jump = b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : rebindClickAttr(b, draft.platform, draft.productLineId, draft.botId);
   return `<button class="viber-card-btn ${isPrimary ? 'primary' : 'secondary'}" type="button" ${jump}>${esc(b.text || '按钮')}</button>`;
 }
 
 function viberKbBtn(b) {
-  const jump = b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : '';
+  const jump = b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : rebindClickAttr(b, draft.platform, draft.productLineId, draft.botId);
   if (b.image) {
     return `<button class="viber-kb-btn" type="button" ${jump}><span class="viber-kb-icon"><img src="${esc(b.image)}" alt="" onerror="this.style.display='none'"><span>图</span></span></button>`;
   }
@@ -1612,9 +1612,10 @@ function renderEventParams(ev) {
       <label class="field-label">事件<span class="req">*</span>${isWa() ? scopeMark('14、16', '新增「打开菜单」（未配置菜单不可选）；「分享手机号」按页面按钮数决定点 1 下 / 点 2 下') : ''}</label>
       <select class="select" id="bt-builtin" onchange="onBuiltinChange()">
         <option value="">请选择事件</option>
-        ${isWa() ? waEventOptionsHtml(b.eventType) : (isMs() ? MS_EVENTS : BUILTIN_EVENTS).map(e => optionHtml(e.value, e.label, b.eventType)).join('')}
+        ${isWa() ? waEventOptionsHtml(b.eventType) : (isMs() ? MS_EVENTS : builtinEventsFor(draft.platform)).map(e => optionHtml(e.value, e.label, b.eventType)).join('')}
       </select>
       ${isWa() ? waEventHintHtml() : ''}
+      ${b.eventType === 'Rebind' ? `<div class="field-hint" id="bt-rebind-hint">${scopeMark('换绑 1', '事件新增「账号换绑」（Viber / Messenger / WhatsApp）')}用户点击后进入换绑流程，提示文案和图片在「IM Bot 配置」中设置。未绑定用户点击进入绑定流程；客服会话中点击提示先结束客服会话。</div>` : ''}
     </div>${b.eventType === 'SharePhone' ? renderShareAfter(b) : ''}${b.eventType === 'Support' && !isMs() && !isWa() ? renderEndSupportImage(b) : ''}`;
   }
   if (ev === 'Home') {

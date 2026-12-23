@@ -1,6 +1,6 @@
 /* IM Bot 用户分层 v0.4 — 内存 + sessionStorage mock */
 
-const STORE_KEY = 'im-bot-layering-v33-wa';
+const STORE_KEY = 'im-bot-layering-v34-rebind';
 
 const PRODUCT_LINES = [
   { id: 'digiplus', name: 'digiplus' },
@@ -26,10 +26,11 @@ const WA_LIMITS = {
 const WA_EVENTS = [
   { value: 'Support', label: '开启客服' },
   { value: 'SharePhone', label: '分享手机号' },
-  { value: 'OpenMenu', label: '打开菜单' }
+  { value: 'OpenMenu', label: '打开菜单' },
+  { value: 'Rebind', label: '账号换绑' }
 ];
 /* 菜单项事件只有开启客服；需要分享入口时，菜单项选「页面」指向绑定页面（12-10） */
-const WA_MENU_EVENTS = WA_EVENTS.filter(e => e.value === 'Support');
+const WA_MENU_EVENTS = WA_EVENTS.filter(e => e.value === 'Support' || e.value === 'Rebind');
 function waEventLabel(v) { return WA_EVENTS.find(e => e.value === v)?.label || builtinEventLabel(v); }
 
 /* Messenger 渠道能力约束（PRD 4.6） */
@@ -70,8 +71,14 @@ const BUTTON_EVENTS = [
 const BUILTIN_EVENTS = [
   { value: 'Support', label: '调起客服' },
   { value: 'SharePhone', label: '分享手机号' },
-  { value: 'WifiCode', label: 'wifi code' }
+  { value: 'WifiCode', label: 'wifi code' },
+  { value: 'Rebind', label: '账号换绑' }
 ];
+/* 账号换绑（换绑 PRD）：Viber / Messenger / WhatsApp 可用，Telegram 不可用 */
+const REBIND_PLATFORMS = ['viber', 'messenger', 'whatsapp'];
+function builtinEventsFor(platform) { return BUILTIN_EVENTS.filter(e => e.value !== 'Rebind' || REBIND_PLATFORMS.includes(platform)); }
+const REBIND_LIMITS = { prompt: 1000, imageMB: 1, otpLen: 4, otpMinutes: 5, resendSec: 60, dailySends: 5, maxErrors: 3, idleMinutes: 10 };
+const REBIND_DEFAULT_PROMPT = "Please enter the mobile number of the account you want to bind (e.g. 09171234567). We'll send a 4-digit code to verify it.";
 
 const IMAGE_PRESETS = [
   { value: '', label: '不使用图片' },
@@ -826,7 +833,8 @@ function eventLabel(v) {
 /* Messenger 事件：开启客服 / 关闭客服 / 分享手机号（无 wifi code） */
 const MS_EVENTS = [
   { value: 'Support', label: '开启客服' },
-  { value: 'SharePhone', label: '分享手机号' }
+  { value: 'SharePhone', label: '分享手机号' },
+  { value: 'Rebind', label: '账号换绑' }
 ];
 function msEventLabel(v) { return MS_EVENTS.find(e => e.value === v)?.label || builtinEventLabel(v); }
 function newEndAction() { return { type: 'Flow', flowId: '' }; }
@@ -1044,6 +1052,8 @@ function defaultMsCfg() {
     endText: '结束会话',
     supportTimeout: 20,
     endAction: { type: 'Flow', flowId: 'flow_ms_vip' },
+    rebindPrompt: REBIND_DEFAULT_PROMPT,
+    rebindImage: '',
     items: [
       { id: 'mi_1', title: '首页', action: 'Page', flowId: 'flow_ms_vip', pageId: 'ms_home', eventType: '', url: '', endAction: null },
       { id: 'mi_2', title: '联系客服', action: 'Event', flowId: '', pageId: '', eventType: 'Support', url: '', endAction: null },
@@ -1081,7 +1091,9 @@ function defaultWaCfg() {
     joinMsg: "You're now connected to our support team.",
     endBtn: 'End Chat',
     supportTimeout: 20,
-    endFlowId: ''
+    endFlowId: '',
+    rebindPrompt: REBIND_DEFAULT_PROMPT,
+    rebindImage: ''
   };
 }
 function getWaCfgPub(pl, botId) { return (DB.waCfgsPub || {})[msCfgKey(pl, botId)] || null; }
@@ -1137,4 +1149,33 @@ function listBotOptions(pl, platform, selected) {
 }
 function listEmptyRow(colspan, platform) {
   return `<tr><td colspan="${colspan}"><div class="table-empty">${platform ? '暂无数据' : '请先选择平台'}</div></td></tr>`;
+}
+
+/* IM Bot 配置 · Viber（换绑 PRD 6.2 / 6.3）：账号换绑 + 键盘与文字处理；无草稿，已发布配置存 DB.vbCfgsPub，发布后立即生效 */
+function defaultVbCfg() {
+  return {
+    composerShown: false,
+    boundToSupport: false,
+    promptText: 'Do you need help from our support team? Tap the button below.',
+    qrTitle: 'Chat with Agent',
+    rebindPrompt: REBIND_DEFAULT_PROMPT,
+    rebindImage: ''
+  };
+}
+function getVbCfgPub(pl, botId) { return (DB.vbCfgsPub || {})[msCfgKey(pl, botId)] || null; }
+function getVbCfg(pl, botId) {
+  const pub = getVbCfgPub(pl, botId);
+  const c = Object.assign(defaultVbCfg(), pub ? clone(pub) : {});
+  delete c.publishedAt;
+  return c;
+}
+function publishVbCfg(pl, botId, cfg) {
+  if (!DB.vbCfgsPub) DB.vbCfgsPub = {};
+  DB.vbCfgsPub[msCfgKey(pl, botId)] = Object.assign(clone(cfg), { publishedAt: nowTs() });
+  saveStore();
+}
+/* 按平台取该 Bot 的换绑配置（对话流预览用，读已发布 / 默认） */
+function rebindCfgOf(platform, pl, botId) {
+  const c = platform === 'viber' ? getVbCfg(pl, botId) : platform === 'whatsapp' ? getWaCfg(pl, botId) : getMsCfg(pl, botId);
+  return { prompt: c.rebindPrompt || '', image: c.rebindImage || '', platform };
 }

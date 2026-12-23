@@ -217,8 +217,9 @@ function seedChanges(kind, row, i) {
       { time: ts(5, 11, 3, 50), type: '订阅状态', before: '已订阅', after: '已退订', trigger: '平台回调', detail: 'unsubscribed' }];
     case 'resub': return [
       { time: ts(4, 18, 40, 2), type: '订阅状态', before: '已退订', after: '已订阅', trigger: '用户行为', detail: '点订阅' },
+      { time: ts(8, 14, 20, 11), type: '用户换绑', before: 'annar_old', after: ln, trigger: '用户行为', detail: '账号换绑（短信验证码校验）' },
       { time: ts(12, 8, 15, 30), type: '订阅状态', before: '已订阅', after: '已退订', trigger: '平台回调', detail: 'unsubscribed' },
-      { time: ts(30, 10, 0, 1), type: '关联', before: 'annar_old', after: ln, trigger: '用户行为', detail: '绑定' }];
+      { time: ts(30, 10, 0, 1), type: '关联', before: '未关联', after: 'annar_old', trigger: '用户行为', detail: '绑定' }];
     case 'sendFailMs': return [
       { time: ts(2, 19, 30, 5), type: '订阅状态', before: '已订阅', after: '已拉黑', trigger: '发送失败', detail: '551 / 1545041' }];
     case 'sendFailWa': return [

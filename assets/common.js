@@ -30,7 +30,7 @@ const FLOW_NAV_KEYS = ['flows', 'flow-editor'];
    scopeMark(reqNo, tip) 返回徽标 HTML；徽标文字由 CSS 伪元素生成（不进入 innerText，不影响表头 / 选项文本）。
    开关存 localStorage，默认开；开关只切 <html> 的 class，不需要重渲染。 */
 const SCOPE_KEY = 'im-scope-marks';
-const SCOPE_LEGEND = '橙色标记：《im bot 用户分层承接 — WhatsApp》本期新增/调整，编号对应 PRD 第五章需求序号';
+const SCOPE_LEGEND = '橙色标记：「换绑 N」对应《IM Bot 账号换绑与 Viber 键盘配置》第五章需求序号；纯数字对应《im bot 用户分层承接 — WhatsApp》';
 function scopeOn() { try { return localStorage.getItem(SCOPE_KEY) !== '0'; } catch (_) { return true; } }
 function applyScope(on) {
   document.documentElement.classList.toggle('scope-on', !!on);

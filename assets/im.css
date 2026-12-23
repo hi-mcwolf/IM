@@ -787,3 +787,22 @@ html.scope-on .filter-label .scope-mark { position: absolute; top: -11px; left: 
 .um-progress-bar i { display: block; height: 100%; background: var(--primary); }
 .um-runs-row > td { background: #FAFBFC; padding: 8px 16px 12px !important; height: auto !important; }
 .um-runs { background: var(--card); }
+
+/* 账号换绑流程模拟（换绑 PRD） */
+.rb-card { width: 440px; max-width: 94vw; }
+.rb-body { height: 360px; overflow-y: auto; background: #F2F3F7; border-radius: 8px; padding: 10px; margin: 10px 0 6px; font-size: 13px; }
+.rb-body.rb-whatsapp { background: #EFEAE2; }
+.rb-user { text-align: right; margin: 6px 0; }
+.rb-user span { display: inline-block; background: #7360F2; color: #fff; border-radius: 12px; padding: 6px 10px; max-width: 80%; text-align: left; word-break: break-all; }
+.rb-messenger .rb-user span { background: #0A7CFF; }
+.rb-whatsapp .rb-user span { background: #D9FDD3; color: #111; }
+.rb-bot { margin: 6px 0; }
+.rb-bubble { display: inline-block; background: #fff; border-radius: 12px; padding: 6px 10px; max-width: 85%; line-height: 1.5; box-shadow: 0 1px 1px rgba(0,0,0,.06); }
+.rb-img { width: 180px; height: 94px; background: #DDE3EA; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #667; font-size: 12px; }
+.rb-btns { margin-top: 4px; }
+.rb-sys { text-align: center; color: #8A8F98; font-size: 11px; margin: 6px 0; }
+.rb-state { font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+.rb-inputrow { display: flex; gap: 8px; }
+.rb-inputrow .input { flex: 1; }
+.vb-composer { border-top: 1px solid #E5E6EB; padding: 8px 10px; background: #fff; }
+.vb-composer .vb-input { display: block; border: 1px solid #DCDFE6; border-radius: 16px; padding: 5px 12px; color: #A0A4AB; font-size: 12px; margin-bottom: 4px; }

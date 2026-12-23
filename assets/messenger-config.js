@@ -1,7 +1,7 @@
 /* IM Bot 配置（WA PRD 6.4）：选 产品线 + 平台（messenger / whatsapp，默认空）+ Bot，按平台显示配置项；无草稿，发布后生效 */
 
 const MS_PLATFORM = 'messenger';
-const CFG_PLATFORMS = ['messenger', 'whatsapp'];
+const CFG_PLATFORMS = ['viber', 'messenger', 'whatsapp'];
 let filters = readQueryFilters(['pl', 'platform', 'bot']);
 let cfg = null;
 let sim = '';
@@ -16,7 +16,7 @@ else if (!filters.bot || !botsByScope(filters.pl, filters.platform).some(b => b.
 function isWaCfg() { return filters.platform === 'whatsapp'; }
 
 function loadCfg() {
-  cfg = filters.platform && filters.bot ? (isWaCfg() ? getWaCfg(filters.pl, filters.bot) : getMsCfg(filters.pl, filters.bot)) : null;
+  cfg = filters.platform && filters.bot ? (isVbCfg() ? getVbCfg(filters.pl, filters.bot) : isWaCfg() ? getWaCfg(filters.pl, filters.bot) : getMsCfg(filters.pl, filters.bot)) : null;
   dirty = false;
   sim = '';
   kwError = '';
@@ -64,7 +64,8 @@ function timeoutError(v) {
 
 /* ---------- 校验 ---------- */
 function validate(c) {
-  if (isWaCfg()) return waValidate(c);
+  if (isVbCfg()) return vbValidate(c);
+  if (isWaCfg()) return waValidate(c).concat(rebindValidate(c));
   const errs = [];
   const L = MS_LIMITS;
   if (c.items.length > L.menuItems) errs.push(`菜单最多 ${L.menuItems} 项`);
@@ -88,7 +89,7 @@ function validate(c) {
     if (!c.qrTitle.trim()) errs.push('请填写转接按钮文案');
     else if (c.qrTitle.length > 20) errs.push('转接按钮文案最多 20 字符');
   }
-  return errs;
+  return errs.concat(rebindValidate(c));
 }
 
 /* ---------- 数据操作 ---------- */
@@ -146,10 +147,10 @@ function onEnd(idx, k, v, keep) {
 function setSim(v) { sim = v; renderPreview(); }
 
 async function resetCfg() {
-  const pub = isWaCfg() ? getWaCfgPub(filters.pl, filters.bot) : getMsCfgPub(filters.pl, filters.bot);
+  const pub = isVbCfg() ? getVbCfgPub(filters.pl, filters.bot) : isWaCfg() ? getWaCfgPub(filters.pl, filters.bot) : getMsCfgPub(filters.pl, filters.bot);
   const ok = await confirmModal({ title: '确认重置？', message: pub ? '将恢复为已发布版本，当前修改会丢失' : '尚未发布过，将恢复为默认配置，当前修改会丢失', confirmText: '确认重置', danger: false });
   if (!ok) return;
-  cfg = isWaCfg() ? getWaCfg(filters.pl, filters.bot) : getMsCfg(filters.pl, filters.bot);
+  cfg = isVbCfg() ? getVbCfg(filters.pl, filters.bot) : isWaCfg() ? getWaCfg(filters.pl, filters.bot) : getMsCfg(filters.pl, filters.bot);
   dirty = false;
   kwError = '';
   showToast('已重置');
@@ -159,6 +160,15 @@ async function resetCfg() {
 async function publishCfg() {
   const errs = validate(cfg);
   if (errs.length) { showToast('请先修正校验项', 'err'); return; }
+  if (isVbCfg()) {
+    const ok = await confirmModal({ title: '确认发布？', message: 'Viber 配置只保存在系统内，发布后立即生效；将记录操作日志。', confirmText: '确认发布', danger: false });
+    if (!ok) return;
+    publishVbCfg(filters.pl, filters.bot, cfg);
+    dirty = false;
+    showToast('发布成功，已生效');
+    render();
+    return;
+  }
   if (isWaCfg()) {
     const ok = await confirmModal({ title: '确认发布？', message: 'WhatsApp 配置只保存在系统内，发布后立即生效，不调用 Meta 接口；将记录操作日志。', confirmText: '确认发布', danger: false });
     if (!ok) return;
@@ -212,6 +222,7 @@ function itemRows() {
 }
 
 function updateCounters() {
+  if (isVbCfg()) return vbUpdateCounters();
   if (isWaCfg()) return waUpdateCounters();
   cfg.items.forEach((it, i) => { const e = document.getElementById(`mc-cnt-${i}`); if (e) e.textContent = `${it.title.length}/${MS_LIMITS.menuTitle}`; });
   const set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
@@ -231,6 +242,7 @@ function renderErrors() {
 function renderPreview() {
   const host = document.getElementById('mc-preview');
   if (!host) return;
+  if (isVbCfg()) { host.innerHTML = vbPreviewHtml(); return; }
   if (isWaCfg()) { host.innerHTML = waPreviewHtml(); return; }
   const menuTitles = sim === 'support' ? [`<b class="ms-end">${esc(cfg.endText || '结束会话')}</b>`] : cfg.items.map(i => esc(i.title || '未命名'));
   const composerOn = cfg.composerShown || !!sim;
@@ -259,9 +271,10 @@ function radio(name, val, label, onchange, checked) {
 }
 
 function headerHtml() {
-  const wa = isWaCfg();
-  const pub = cfg ? (wa ? getWaCfgPub(filters.pl, filters.bot) : getMsCfgPub(filters.pl, filters.bot)) : null;
-  const desc = !filters.platform ? '合并 Messenger 与 WhatsApp 的 Bot 级配置；先选择平台和 Bot，页面只显示该平台的配置项'
+  const wa = isWaCfg() || isVbCfg();
+  const pub = cfg ? (isVbCfg() ? getVbCfgPub(filters.pl, filters.bot) : isWaCfg() ? getWaCfgPub(filters.pl, filters.bot) : getMsCfgPub(filters.pl, filters.bot)) : null;
+  const desc = !filters.platform ? 'Viber、Messenger、WhatsApp 的 Bot 级配置；先选择平台和 Bot，页面只显示该平台的配置项'
+    : isVbCfg() ? '按 Bot 配置 Viber 键盘默认显示、已绑定用户发文字的处理和账号换绑提示；底部菜单仍在对话流中配置；发布后立即生效'
     : wa ? '按 Bot 配置 WhatsApp 菜单（列表消息）、关键词、列表入口按钮文案、文字处理与客服；分享手机号的文案在对话流绑定页配置；对该 Bot 下所有对话流生效，发布后立即生效'
     : '按 Bot 配置底部菜单（Persistent Menu）、键盘默认状态和用户发文字的处理；对该 Bot 下所有对话流生效';
   return `
@@ -278,7 +291,7 @@ function headerHtml() {
     <section class="card filter-card">
       <div class="filter-row">
         <div class="filter-item"><span class="filter-label">产品线</span><select class="select" id="f-pl" onchange="onPl()">${productLineOptions(filters.pl)}</select></div>
-        <div class="filter-item"><span class="filter-label">平台${scopeMark(10, '新增平台选择（messenger / whatsapp），默认空；只列当前产品线下有 Bot 的平台；有未发布修改切换时二次确认')}</span><select class="select" id="f-platform" onchange="onPlatform()"><option value="">请选择平台</option>${CFG_PLATFORMS.filter(x => botsByScope(filters.pl, x).length).map(x => optionHtml(x, x, filters.platform)).join('')}</select></div>
+        <div class="filter-item"><span class="filter-label">平台${scopeMark(10, '新增平台选择（messenger / whatsapp），默认空；只列当前产品线下有 Bot 的平台；有未发布修改切换时二次确认')}${scopeMark('换绑 4', '平台新增 viber')}</span><select class="select" id="f-platform" onchange="onPlatform()"><option value="">请选择平台</option>${CFG_PLATFORMS.filter(x => botsByScope(filters.pl, x).length).map(x => optionHtml(x, x, filters.platform)).join('')}</select></div>
         <div class="filter-item"><span class="filter-label">Bot</span><select class="select" id="f-bot" ${filters.platform ? '' : 'disabled'} onchange="onBot()">${filters.platform ? botOptions(filters.pl, filters.bot, filters.platform) : '<option value="">请选择 Bot</option>'}</select></div>
         <div class="filter-item"><span class="filter-label">状态</span>${!cfg ? '<span class="tag">-</span>' : pub ? `<span class="tag tag-success">已发布 ${esc(pub.publishedAt || '')}</span>${dirty ? '<span class="tag" style="margin-left:6px">有未发布修改</span>' : ''}` : '<span class="tag">未发布</span>'}</div>
       </div>
@@ -291,6 +304,7 @@ function render() {
     refreshIcons();
     return;
   }
+  if (isVbCfg()) { renderVb(); return; }
   if (isWaCfg()) { renderWa(); return; }
   const showBound = cfg && cfg.composerShown;
   const showPrompt = showBound && !cfg.boundToSupport;
@@ -325,7 +339,7 @@ function render() {
           <div class="field">
             <label class="field-label">键盘默认显示</label>
             <div class="radio-group">${radio('mc-show', 1, '开', 'setField(\'composerShown\', true)', cfg.composerShown)}${radio('mc-show', 0, '关', 'setField(\'composerShown\', false)', !cfg.composerShown)}</div>
-            <div class="field-hint">开：用户随时可以在输入框打字。<br>关：输入框默认隐藏，用户只能点菜单和按钮；点「开启客服」或「分享手机号」后才临时显示，结束后自动隐藏。</div>
+            <div class="field-hint">开：用户随时可以在输入框打字。<br>关：输入框默认隐藏，用户只能点菜单和按钮；点「开启客服」「分享手机号」或「账号换绑」后才临时显示，结束后自动隐藏。</div>
           </div>
           ${showBound ? `<div class="field">
             <label class="field-label">直接转客服</label>
@@ -344,6 +358,7 @@ function render() {
             <div class="ms-issue warn" style="margin-top:6px;line-height:1.7">这个按钮是 Messenger 的「快速回复」，和卡片上的按钮不同：<br>① 用户点击后按钮立即消失，按钮上的字会作为一条用户消息出现在聊天里（用户会看到自己“发送”了「${esc(cfg.qrTitle || '转人工客服')}」）；<br>② 用户不点、继续打字时，按钮也会消失，系统会再次发送询问消息和按钮；<br>③ 按钮文案最多 20 字符，只能是文字（可含 emoji）。</div>
           </div>` : ''}
         </section>
+        ${rebindBlockHtml()}
       </div>
       <aside class="mc-side"><div class="viber-preview-caption">Messenger 预览</div><div id="mc-preview"></div></aside>
     </div>`}`;

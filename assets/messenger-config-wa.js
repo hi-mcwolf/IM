@@ -174,7 +174,7 @@ function renderWa() {
         <div id="mc-errs"></div>
         <section class="card">
           <h4 class="card-title">菜单${scopeMark(11, 'WhatsApp 新增：菜单列表 ≤10 项（页面 / 对话流 / 事件，不支持 URL），入口为「打开菜单」按钮与关键词')}</h4>
-          <div class="field-hint" style="margin-bottom:10px">WhatsApp 没有常驻菜单。这里配置的菜单以「列表消息」发送：用户点页面中事件为「打开菜单」的按钮或发送关键词时收到。对所有用户、所有对话流相同；点击只做固定路由，不重新匹配策略。最多 ${WA_LIMITS.menuItems} 项，不支持 URL（需要链接时指向一个 URL 页面）。事件只有「开启客服」；需要分享入口时，菜单项选「页面」指向绑定页面。${scopeMark(16, '菜单项事件去掉「分享手机号」，分享入口改为指向绑定页面')}</div>
+          <div class="field-hint" style="margin-bottom:10px">WhatsApp 没有常驻菜单。这里配置的菜单以「列表消息」发送：用户点页面中事件为「打开菜单」的按钮或发送关键词时收到。对所有用户、所有对话流相同；点击只做固定路由，不重新匹配策略。最多 ${WA_LIMITS.menuItems} 项，不支持 URL（需要链接时指向一个 URL 页面）。事件只有「开启客服」「账号换绑」；需要分享入口时，菜单项选「页面」指向绑定页面。${scopeMark(16, '菜单项事件去掉「分享手机号」，分享入口改为指向绑定页面')}</div>
           ${has ? waTextField('menuBody', '菜单正文', '菜单列表上方的文字（平台要求列表必须有正文）', { max: WA_LIMITS.menuBody, area: true, req: true }) : ''}
           <label class="field-label">菜单项<span class="counter">${cfg.items.length}/${WA_LIMITS.menuItems}，可拖动或上移 / 下移排序</span></label>
           <div class="mc-list" id="wa-menu-list">${waItemRows()}</div>
@@ -217,6 +217,7 @@ function renderWa() {
             <div class="field-hint">用户点结束、超时、坐席结束三种情况都进入该对话流首页。</div>
           </div>
         </section>
+        ${rebindBlockHtml()}
       </div>
       <aside class="mc-side"><div class="viber-preview-caption">WhatsApp 预览${scopeMark(11, '预览菜单列表、先询问、客服接入')}</div><div id="mc-preview"></div></aside>
     </div>`;

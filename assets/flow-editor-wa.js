@@ -433,7 +433,7 @@ function waFmt(text) {
 
 function waBtnHtml(b, isMenu) {
   const jump = isMenu ? 'onclick="waClickMenu()"' : (b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : (b.event === 'Event' && b.eventType === 'OpenMenu' ? `onclick="waClickMenu(this.dataset.t)" data-t="${esc(b.text || 'Menu')}"`
-    : (waIsShareBtn(b) ? `onclick="waClickShare(this.dataset.t)" data-t="${esc(b.text || 'Share Phone')}"` : '')));
+    : (waIsShareBtn(b) ? `onclick="waClickShare(this.dataset.t)" data-t="${esc(b.text || 'Share Phone')}"` : rebindClickAttr(b, 'whatsapp', draft.productLineId, draft.botId))));
   return `<button class="wa-btn${isMenu ? ' wa-btn-menu' : ''}" type="button" ${jump}>↩ ${esc(b.text || '按钮')}</button>`;
 }
 
@@ -488,7 +488,7 @@ function whatsappPreviewHtml(page) {
       inner = `<div class="wa-msg"><div class="wa-bubble wa-bubble-card">${waImgHtml(c.image)}<div class="wa-bt">${waFmt(txt) || '<span class="cell-muted">（卡片文字 / 正文）</span>'}</div>${m.btnType === 'url' ? urlEntry(c.urlBtn) : ''}</div>
         ${m.btnType === 'reply' ? `<div class="wa-btns">${btns.join('')}</div>` : ''}</div>`;
     } else if (m.kind === 'list') {
-      const rows = m.own.map(b => ({ title: b.text, desc: b.desc, click: b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : (waIsShareBtn(b) ? `onclick="waClickShare(this.dataset.t)" data-t="${esc(b.text)}"` : (b.event === 'Event' && b.eventType === 'OpenMenu' ? `onclick="waClickMenu(this.dataset.t)" data-t="${esc(b.text)}"` : '')) }))
+      const rows = m.own.map(b => ({ title: b.text, desc: b.desc, click: b.event === 'Page' && b.pageId ? `onclick="previewGoPage('${esc(b.pageId)}')"` : (waIsShareBtn(b) ? `onclick="waClickShare(this.dataset.t)" data-t="${esc(b.text)}"` : (b.event === 'Event' && b.eventType === 'OpenMenu' ? `onclick="waClickMenu(this.dataset.t)" data-t="${esc(b.text)}"` : rebindClickAttr(b, 'whatsapp', draft.productLineId, draft.botId))) }))
         .concat(m.menuAppend ? [{ title: menuBtn.text, desc: '', click: 'onclick="waClickMenu()"' }] : []);
       inner = `<div class="wa-msg"><div class="wa-bubble">${waFmt(m.body) || '<span class="cell-muted">（正文）</span>'}${waListHtml(cfg.listBtn || 'Options', rows, waListOpen, 'waToggleList')}</div></div>`;
     } else if (m.kind === 'share') {
