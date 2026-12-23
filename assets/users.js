@@ -13,7 +13,7 @@ const UM_TASK_PAGE_SIZE = 10;
 
 const UM_CHANNELS = [
   { id: 'vbot', name: 'Viber Bot', color: '#7360F2', abbr: 'V' },
-  { id: 'vbm', name: 'Viber BM', color: '#59267C', abbr: 'BM' },
+  { id: 'vbm', name: 'Viber Biz', color: '#59267C', abbr: 'Biz' },
   { id: 'ms', name: 'Messenger', color: '#0084FF', abbr: 'M' },
   { id: 'wa', name: 'WhatsApp', color: '#25D366', abbr: 'W' },
   { id: 'tg', name: 'Telegram', color: '#229ED9', abbr: 'T' }
@@ -45,7 +45,7 @@ const UM_TIME_TYPES = [
   { v: 'lastSend', l: '最近发送时间' }
 ];
 
-/* 渠道账号：Bot 渠道为 Bot；Viber BM 为 BM 发送账号。stat = 实时订阅/关联 + 04:00 快照 */
+/* 渠道账号：Bot 渠道为 Bot；Viber Biz 为 Biz 发送账号。stat = 实时订阅/关联 + 04:00 快照 */
 const UM_ACCOUNTS = [
   { id: 'vb_bp', pl: 'BingoPlus', ch: 'vbot', name: 'BingoPlus_Official', stat: { total: 412580, subs: 386214, linkedSub: 298870, linkedUnsub: 9120 } },
   { id: 'vb_vip', pl: 'BingoPlus', ch: 'vbot', name: 'BingoPlus_VIP', stat: { total: 58840, subs: 55102, linkedSub: 51276, linkedUnsub: 1630 } },
@@ -615,8 +615,8 @@ function renderTable() {
             <td class="um-fx um-fx3 um-fx-last" data-col="loginname">${r.loginname && (bm || r.linked) ? esc(r.loginname) : dash()}</td>
             ${UM_COLS.map(([k]) => `<td data-col="${k}">${cellOf(r, k)}</td>`).join('')}
             <td class="col-ops">
-              <button class="link-btn link-btn-danger" type="button" data-op="unlink" ${canUnlink ? '' : `disabled title="${bm ? 'Viber BM 无关联关系' : '未关联，无需解除'}"`} onclick="unlinkRow('${r.id}')">解除关联</button>
-              <button class="link-btn" type="button" data-op="chg" ${bm ? 'disabled title="Viber BM 无订阅与关联变更"' : ''} onclick="openChanges('${r.id}')">变更记录</button>
+              <button class="link-btn link-btn-danger" type="button" data-op="unlink" ${canUnlink ? '' : `disabled title="${bm ? 'Viber Biz 无关联关系' : '未关联，无需解除'}"`} onclick="unlinkRow('${r.id}')">解除关联</button>
+              <button class="link-btn" type="button" data-op="chg" ${bm ? 'disabled title="Viber Biz 无订阅与关联变更"' : ''} onclick="openChanges('${r.id}')">变更记录</button>
             </td>
           </tr>`;
         }).join('') : `<tr><td class="cell-empty" colspan="${UM_COLS.length + 5}">暂无数据</td></tr>`}</tbody>
@@ -667,7 +667,7 @@ function openChanges(id) {
 /* ================= 解除关联弹窗（6.4.3） ================= */
 let UB = null;
 function botScopeOpts() {
-  const accs = plAccounts(UM.pl).filter(a => a.ch !== 'vbm');
+  const accs = plAccounts(UB.pl).filter(a => a.ch !== 'vbm');
   const o = [{ v: '__all', l: '全部 Bot', desc: '执行时该产品线下全部 Bot，含之后新增的 Bot', g: '' }];
   UM_CHANNELS.filter(c => c.id !== 'vbm').forEach(c => accs.filter(a => a.ch === c.id).forEach(a => o.push({ v: a.id, l: a.name, tag: accLabel(a), g: c.name })));
   return o;
@@ -683,13 +683,13 @@ MS['ub-scope'] = {
 };
 MS['ub-tag'] = {
   ph: '请选择星灵标签', single: true, search: true, searchPh: '搜索星灵标签',
-  opts: () => UM_XL_TAGS.filter(t => t.pl === UM.pl).map(t => ({ v: t.v, l: t.l, desc: `当前 ${fmtN(t.n)} 人` })),
+  opts: () => UM_XL_TAGS.filter(t => t.pl === UB.pl).map(t => ({ v: t.v, l: t.l, desc: `当前 ${fmtN(t.n)} 人` })),
   get: () => UB.tag ? [UB.tag] : [], set: v => { UB.tag = v[0] || ''; },
   onChange: () => { fieldError('ub-err-tag', ''); const t = UM_XL_TAGS.find(x => x.v === UB.tag); document.getElementById('ub-tag-count').textContent = t ? `当前 ${fmtN(t.n)} 人` : ''; }
 };
 function openUnlinkModal() {
   const cur = UM.acc && accById(UM.acc)?.ch !== 'vbm' ? [UM.acc] : [];
-  UB = { title: '', method: 'upload', scope: cur, files: [], tag: '', freq: 'once', start: isoD(addDays(UM_TODAY, 1)), end: '' };
+  UB = { pl: UM.pl, title: '', method: 'upload', scope: cur, files: [], tag: '', freq: 'once', start: isoD(addDays(UM_TODAY, 1)), end: '' };
   MS_OPEN = null;
   MS_Q['ub-tag'] = '';
   ensureModalHost();
@@ -708,6 +708,12 @@ function openUnlinkModal() {
 }
 function closeUnlinkModal() { MS_OPEN = null; document.getElementById('ub-modal')?.remove(); }
 function ubSet(k, v) { UB[k] = v; }
+function ubPl(v) {
+  if (UB.pl === v) return;
+  UB.pl = v; UB.scope = []; UB.tag = '';
+  MS_OPEN = null;
+  renderUnlinkBody();
+}
 function ubMethod(m) {
   if (UB.method === m) return;
   UB.method = m;
@@ -740,9 +746,14 @@ function renderUnlinkBody() {
       </div>
     </div>
     <div class="field">
+      <label class="field-label">产品线<span class="req">*</span></label>
+      <select class="select" id="ub-pl" onchange="ubPl(this.value)">${PRODUCT_LINES.map(p => optionHtml(p.id, p.name, UB.pl)).join('')}</select>
+      <div class="field-hint">切换后清空 Bot 范围、星灵标签</div>
+    </div>
+    <div class="field">
       <label class="field-label">Bot 范围<span class="req">*</span></label>
       <div class="um-msel-host" id="ub-scope-host">${msHtml('ub-scope')}</div>
-      <div class="field-hint">不含 Viber BM（无关联关系）；选「全部 Bot」时其他选项取消</div>
+      <div class="field-hint">不含 Viber Biz（无关联关系）；选「全部 Bot」时其他选项取消</div>
       <div class="field-error" id="ub-err-scope"></div>
     </div>
     ${!isTag ? `
@@ -849,13 +860,14 @@ async function submitUnlink() {
   closeUnlinkModal();
   showToast('任务已提交，可在任务记录查看');
 }
+function taskPl(t) { return t.pl || accById((t.scope || []).find(x => x !== '__all'))?.pl || defaultProductLine(); }
 function botCountOf(scope) {
-  return scope.includes('__all') ? plAccounts(UM.pl).filter(a => a.ch !== 'vbm').length : scope.length;
+  return scope.includes('__all') ? plAccounts(UB.pl).filter(a => a.ch !== 'vbm').length : scope.length;
 }
 function createTask() {
   const t = {
     id: umTaskSeq++, title: UB.title.trim(), method: UB.method, tag: UB.tag, scope: UB.scope.slice(), freq: UB.method === 'tag' ? UB.freq : 'once',
-    creator: UM_OPERATOR, createTime: fmtDT(umNow()), files: UB.files.length, pl: UM.pl
+    creator: UM_OPERATOR, createTime: fmtDT(umNow()), files: UB.files.length, pl: UB.pl
   };
   if (t.freq === 'daily') {
     Object.assign(t, { start: UB.start, end: UB.end, status: 'active', runs: [], bots: botCountOf(t.scope) });
@@ -937,10 +949,10 @@ function renderTasks() {
       ? `<button class="link-btn" type="button" data-op="runs" onclick="toggleRuns(${t.id})">${TK.open[t.id] ? '收起记录' : '执行记录'}</button>
          ${t.status === 'active' ? `<button class="link-btn link-btn-danger" type="button" data-op="stop" onclick="stopTask(${t.id})">停用</button>` : ''}`
       : `<button class="link-btn" type="button" data-op="dl" ${t.status === 'running' ? 'disabled title="执行中，完成后可下载"' : ''} onclick="showToast('已下载明细：任务 ${t.id}')">下载明细</button>`;
-    const runsRow = daily && TK.open[t.id] ? `<tr class="um-runs-row"><td colspan="14">${runsHtml(t)}</td></tr>` : '';
+    const runsRow = daily && TK.open[t.id] ? `<tr class="um-runs-row"><td colspan="15">${runsHtml(t)}</td></tr>` : '';
     return `<tr data-task="${t.id}">
       <td>${t.id}</td><td><span class="um-ellip" title="${esc(t.title)}">${esc(t.title)}</span>${t.migrated ? '<div class="cell-sub">迁移自「移除绑定用户」</div>' : ''}${t.err ? `<div class="cell-sub um-fail">${esc(t.err)}</div>` : ''}</td>
-      <td>${method}</td><td>${scopeCell(t)}</td><td>${freq}</td>
+      <td>${method}</td><td>${esc(PRODUCT_LINES.find(x => x.id === taskPl(t))?.name || '-')}</td><td>${scopeCell(t)}</td><td>${freq}</td>
       <td><span class="tag ${st[1]}" data-status>${st[0]}</span></td>
       <td class="num">${total}</td>${counts}
       <td>${esc(t.creator)}</td><td>${esc(t.createTime)}</td><td>${esc(timeCol)}</td>
@@ -956,9 +968,9 @@ function renderTasks() {
     </div>
     <div class="um-table-wrap um-task-wrap">
       <table class="table records-table table-nowrap" id="task-table">
-        <thead><tr><th>任务 ID</th><th>任务标题</th><th>解除方式</th><th>Bot 范围</th><th>执行频率</th><th>状态</th><th class="num">总数量</th>
+        <thead><tr><th>任务 ID</th><th>任务标题</th><th>解除方式</th><th>产品线</th><th>Bot 范围</th><th>执行频率</th><th>状态</th><th class="num">总数量</th>
           <th class="num">成功解除</th><th class="num">无关联跳过</th><th class="num">失败</th><th>创建人</th><th>创建时间</th><th>完成时间 / 下次执行时间</th><th class="col-ops">操作</th></tr></thead>
-        <tbody>${rows || '<tr><td class="cell-empty" colspan="14">暂无数据</td></tr>'}</tbody>
+        <tbody>${rows || '<tr><td class="cell-empty" colspan="15">暂无数据</td></tr>'}</tbody>
       </table>
     </div>
     ${renderPagination(all.length, TK.page, UM_TASK_PAGE_SIZE, 'tkGotoPage')}
