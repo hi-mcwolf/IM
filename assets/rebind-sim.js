@@ -32,7 +32,7 @@ const RB_TEXT = {
 function rebindSim(platform, rc, btnText) {
   rb = { platform, rc, step: 'phone', errors: 0, sends: 0, phone: '', lastSend: 0, done: false, msgs: [] };
   rbOut(btnText || 'Change Account');
-  if (rc.image) rbIn(`<div class="rb-img">图片：${esc(imagePresetLabel(rc.image) || rc.image)}</div>`, true);
+  if (rc.image) rbIn(`<div class="rb-img">${/^(data:|https?:)/.test(rc.image) ? `<img src="${esc(rc.image)}" alt="" onerror="this.replaceWith('图片')">` : '图片'}</div>`, true);
   rbIn(esc(rc.prompt || '（未配置提示文案）'), true);
   rbSys(platform === 'whatsapp' ? '进入「换绑中」；WhatsApp 输入框始终显示' : platform === 'messenger' ? '进入「换绑中」，键盘显示（键盘默认显示 = 关时为用户级覆盖）' : '进入「换绑中」，本期间发送的消息键盘设为显示');
   rbOpen();

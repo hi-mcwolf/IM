@@ -18,6 +18,30 @@ function setRebindPrompt(v) {
   touch();
 }
 
+function rbImageMaxKB() { return isWaCfg() ? 5 * 1024 : 500; }
+function rbImageMaxLabel() { return isWaCfg() ? '≤5MB' : '≤500KB'; }
+
+function rbUploadHtml() {
+  const v = cfg.rebindImage || '';
+  return `<div class="upload-field">
+    <input type="file" id="rb-image" accept="image/jpeg,image/png" hidden onchange="onRbImage(this)" />
+    <button type="button" class="upload-preview${v ? ' has-file' : ''}" onclick="document.getElementById('rb-image').click()">
+      ${v ? `<img src="${esc(v)}" alt="">` : `<span>点击上传 jpg / png，${rbImageMaxLabel()}</span>`}
+    </button>
+    ${v ? '<button type="button" class="link-btn" id="rb-image-clear" onclick="cfg.rebindImage=\'\';dirty=true;render()">移除</button>' : ''}
+  </div>`;
+}
+
+function onRbImage(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (!/^image\/(jpeg|png)$/.test(file.type)) { showToast('仅支持 jpg / png', 'err'); input.value = ''; return; }
+  if (file.size > rbImageMaxKB() * 1024) { showToast(`图片需 ${rbImageMaxLabel()}`, 'err'); input.value = ''; return; }
+  const r = new FileReader();
+  r.onload = () => { cfg.rebindImage = r.result; dirty = true; render(); };
+  r.readAsDataURL(file);
+}
+
 function previewRebind() {
   rebindSim(filters.platform, { prompt: cfg.rebindPrompt, image: cfg.rebindImage }, 'Change Account');
 }
@@ -38,8 +62,8 @@ function rebindBlockHtml() {
           </div>
           <div class="field">
             <label class="field-label">提示图片</label>
-            <select class="select" id="rb-image" style="max-width:320px" onchange="cfg.rebindImage=this.value;touch()">${IMAGE_PRESETS.map(i => optionHtml(i.value, i.label, cfg.rebindImage || '')).join('')}</select>
-            <div class="field-hint">选填，从素材库选择；仅支持 jpg / png，不超过 1MB。不配置时只发文案。</div>
+            ${rbUploadHtml()}
+            <div class="field-hint">选填，点击上传；仅支持 jpg / png，${rbImageMaxLabel()}（与对话流页面图片一致）。不配置时只发文案。</div>
           </div>
           <div class="field">
             <label class="field-label">系统固定文案</label>
