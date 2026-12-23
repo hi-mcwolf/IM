@@ -421,15 +421,13 @@ function renderPage() {
     <div class="page-header">
       <div>
         <h1 class="page-title">IM用户管理</h1>
-        <p class="page-desc">查看五个渠道的订阅与可发送情况，按单个、名单或星灵标签解除关联</p>
+        <p class="page-desc">查询五个渠道用户的订阅与可发送情况（人数看列表「共 N 条」），按单个、名单或星灵标签解除关联</p>
       </div>
     </div>
     <section class="card filter-card" id="um-pf"></section>
-    <section class="card um-stats" id="um-stats"></section>
     <section class="card filter-card um-lf" id="um-lf"></section>
     <section class="card table-card" id="um-list"></section>`;
   renderPageFilter();
-  renderStats();
   renderListFilter();
   renderTable();
 }
@@ -452,7 +450,7 @@ function renderPageFilter() {
         <span class="filter-label">渠道账号</span>
         <select class="select" id="pf-acc" ${UM.ch ? '' : 'disabled'} onchange="onPfAcc(this.value)">${optionHtml('', '全部', UM.acc)}${accs.map(a => optionHtml(a.id, a.name, UM.acc)).join('')}</select>
       </div>
-      <span class="um-pf-hint">统计区随筛选立即刷新；用户列表需点「搜索」</span>
+      <span class="um-pf-hint">与列表筛选一起，点「搜索」后生效</span>
     </div>`;
 }
 function onPageFilterChanged() {
@@ -465,7 +463,6 @@ function onPageFilterChanged() {
     if (UM_TIME_TYPES.find(t => t.v === LF.timeType)?.sub) LF.timeType = 'createTime';
   }
   MS_OPEN = null;
-  renderStats();
   renderListFilter();
 }
 function onPfPl(v) {
@@ -477,193 +474,14 @@ function onPfPl(v) {
 function onPfCh(v) { UM.ch = v; UM.acc = ''; onPageFilterChanged(); }
 function onPfAcc(v) { UM.acc = v; onPageFilterChanged(); }
 
-/* ---------- 统计区（6.2） ---------- */
-function statAgg() {
-  const accs = selAccounts();
-  const bots = accs.filter(a => a.ch !== 'vbm');
-  const agg = { accs, bots, subs: 0, linked: 0, sendable: 0, total: 0, nw: 0, unsub: 0, block: 0, fail: 0, reasons: {} };
-  accs.forEach(a => {
-    const s = accStat(a);
-    agg.sendable += s.sendable;
-    agg.total += s.total;
-    Object.entries(s.reasons).forEach(([k, v]) => { agg.reasons[k] = (agg.reasons[k] || 0) + v; });
-    if (a.ch !== 'vbm') {
-      agg.subs += s.subs; agg.linked += s.linked;
-      const r = rangeSum(a);
-      agg.nw += r.nw; agg.unsub += r.unsub; agg.block += r.block; agg.fail += r.fail;
-    }
-  });
-  agg.cancel = agg.unsub + agg.block + agg.fail;
-  return agg;
-}
 function applicableReasons() {
   const chs = UM.ch ? [UM.ch] : plChannels(UM.pl).map(c => c.id);
   const set = new Set();
   chs.forEach(c => (UM_CH_REASONS[c] || []).forEach(r => set.add(r)));
   return UM_REASONS.filter(r => set.has(r));
 }
-function renderStats() {
-  const g = statAgg();
-  const noSub = !g.bots.length;       // 仅 Viber BM：订阅类卡片显示「—」
-  const rangeTxt = `${fmtD(parseIso(UM.from))} ~ ${fmtD(parseIso(UM.to))}`;
-  const card = (key, title, val, note, extra = '') => `
-    <div class="kpi-card um-kpi" data-kpi="${key}">
-      <div class="kpi-title">${title}</div>
-      <div class="kpi-value um-kpi-val">${val}</div>
-      <div class="um-kpi-note">${note}${extra}</div>
-    </div>`;
-  const v = n => noSub ? '—' : fmtN(n);
-  document.getElementById('um-stats').innerHTML = `
-    <div class="um-stats-head">
-      <h4 class="card-title">订阅与可发送统计</h4>
-      <div class="um-range">
-        <span class="filter-label">时间范围</span>
-        <div class="chip-group">
-          <button type="button" class="chip${UM.range === '7' ? ' selected' : ''}" data-range="7" onclick="setRange('7')">近 7 天</button>
-          <button type="button" class="chip${UM.range === '30' ? ' selected' : ''}" data-range="30" onclick="setRange('30')">近 30 天</button>
-          <button type="button" class="chip${UM.range === 'custom' ? ' selected' : ''}" data-range="custom" onclick="setRange('custom')">自定义</button>
-        </div>
-        ${UM.range === 'custom' ? `
-          <input type="date" class="input um-date" id="st-from" min="${isoD(UM_LAUNCH)}" max="${isoD(UM_TODAY)}" value="${UM.cFrom}" onchange="onCustomRange()" />
-          <span class="cell-muted">~</span>
-          <input type="date" class="input um-date" id="st-to" min="${isoD(UM_LAUNCH)}" max="${isoD(UM_TODAY)}" value="${UM.cTo}" onchange="onCustomRange()" />` : ''}
-        <span class="um-range-err" id="st-range-err">${esc(UM.rangeErr)}</span>
-      </div>
-    </div>
-    <div class="kpi-grid kpi-grid-5 um-kpi-grid">
-      ${card('subs', '订阅数', v(g.subs), '实时')}
-      ${card('new', '新增订阅', v(g.nw), noSub ? '—' : rangeTxt)}
-      ${card('cancel', '取消订阅', v(g.cancel), noSub ? '—' : rangeTxt)}
-      ${card('linked', '已关联数', v(g.linked), '实时')}
-      ${card('sendable', '可发送数', fmtN(g.sendable), `统计时间：${UM_SNAPSHOT}`, ` <button class="link-btn um-link-sm" type="button" id="btn-reason" onclick="toggleReason()">${UM.reasonOpen ? '收起原因' : '查看原因'}</button>`)}
-    </div>
-    <div class="um-stats-tools">
-      ${noSub ? '<span class="cell-muted um-small">Viber BM 无订阅关系，不统计订阅数、新增 / 取消订阅，不显示订阅趋势</span>'
-        : `<button class="btn btn-outline btn-sm" type="button" id="btn-trend" onclick="toggleTrend()"><i data-lucide="${UM.trendOpen ? 'chevron-up' : 'bar-chart-3'}"></i>${UM.trendOpen ? '收起趋势' : '展开趋势'}</button>`}
-    </div>
-    ${UM.trendOpen && !noSub ? trendHtml(g) : ''}
-    ${UM.reasonOpen ? reasonHtml(g) : ''}
-    ${!UM.acc ? accTableHtml() : ''}`;
-  refreshIcons();
-}
-function setRange(r) {
-  UM.range = r;
-  UM.rangeErr = '';
-  if (r === 'custom') { UM.cFrom = UM.from; UM.cTo = UM.to; }
-  else setPreset(Number(r));
-  renderStats();
-}
-function onCustomRange() {
-  const f = document.getElementById('st-from').value;
-  const t = document.getElementById('st-to').value;
-  UM.cFrom = f; UM.cTo = t;
-  let err = '';
-  if (!f || !t) err = '请选择时间范围';
-  else if (parseIso(f) < UM_LAUNCH || parseIso(t) > UM_TODAY) err = `可选范围 ${fmtD(UM_LAUNCH)} ~ ${fmtD(UM_TODAY)}`;
-  else if (f > t) err = '开始日期不能晚于结束日期';
-  else if (dayDiff(parseIso(f), parseIso(t)) + 1 > 90) err = '时间范围不能超过 90 天';
-  UM.rangeErr = err;
-  if (!err) { UM.from = f; UM.to = t; }
-  renderStats();
-}
-function toggleTrend() { UM.trendOpen = !UM.trendOpen; renderStats(); }
-function toggleReason() { UM.reasonOpen = !UM.reasonOpen; renderStats(); }
 
-function trendHtml(g) {
-  const days = rangeDays();
-  const data = days.map(d => {
-    const o = { d, nw: 0, unsub: 0, block: 0, fail: 0 };
-    g.bots.forEach(a => { const x = dayData(a, d); o.nw += x.nw; o.unsub += x.unsub; o.block += x.block; o.fail += x.fail; });
-    o.cancel = o.unsub + o.block + o.fail;
-    return o;
-  });
-  const max = Math.max(1, ...data.map(o => Math.max(o.nw, o.cancel)));
-  const step = Math.ceil(days.length / 15);
-  const pct = n => (n / max * 100).toFixed(2) + '%';
-  const cols = data.map((o, i) => {
-    const tip = `${fmtD(o.d)}|新增订阅 ${fmtN(o.nw)}|取消订阅 ${fmtN(o.cancel)}|· 用户退订 ${fmtN(o.unsub)}|· 用户拉黑 ${fmtN(o.block)}|· 发送失败识别 ${fmtN(o.fail)}`;
-    return `<div class="um-tcol" data-tip="${esc(tip)}" data-day="${isoD(o.d)}">
-      <div class="um-tbars">
-        <div class="um-bar um-bar-new" style="height:${pct(o.nw)}"></div>
-        <div class="um-bar um-bar-stack" style="height:${pct(o.cancel)}">
-          ${UM_CANCEL_KEYS.map(c => o[c.k] ? `<i style="flex:${o[c.k]};background:${c.color}"></i>` : '').join('')}
-        </div>
-      </div>
-      <div class="um-tx">${i % step === 0 ? `${p2(o.d.getMonth() + 1)}-${p2(o.d.getDate())}` : ''}</div>
-    </div>`;
-  }).join('');
-  return `<div class="um-panel" id="um-trend">
-    <div class="um-panel-head">
-      <span class="um-panel-title">订阅趋势（按天）</span>
-      <span class="um-legend"><i style="background:var(--primary)"></i>新增订阅${UM_CANCEL_KEYS.map(c => `<i style="background:${c.color}"></i>取消订阅·${c.label}`).join('')}</span>
-    </div>
-    <div class="um-chart">
-      <div class="um-yaxis"><span>${fmtN(max)}</span><span>${fmtN(Math.round(max / 2))}</span><span>0</span></div>
-      <div class="um-plot" onmousemove="trendTip(event)" onmouseleave="hideTip()">${cols}</div>
-    </div>
-  </div>`;
-}
-function trendTip(ev) {
-  const col = ev.target.closest('.um-tcol');
-  const tip = document.getElementById('um-tip');
-  if (!col) { hideTip(); return; }
-  const parts = col.dataset.tip.split('|');
-  tip.innerHTML = `<b>${esc(parts[0])}</b>` + parts.slice(1).map(p => `<div>${esc(p)}</div>`).join('');
-  tip.classList.add('show');
-  const w = tip.offsetWidth;
-  tip.style.left = Math.min(window.innerWidth - w - 8, ev.clientX + 14) + 'px';
-  tip.style.top = (ev.clientY + 14) + 'px';
-}
-function hideTip() { document.getElementById('um-tip')?.classList.remove('show'); }
-
-function reasonHtml(g) {
-  const list = applicableReasons();
-  const all = g.total;
-  return `<div class="um-panel" id="um-reasons">
-    <div class="um-panel-head"><span class="um-panel-title">不可发送原因</span><span class="cell-muted um-small">统计时间：${UM_SNAPSHOT}；一个用户满足多个原因时按下表顺序只计第一个</span></div>
-    <table class="table um-mini-table">
-      <thead><tr><th>不可发送原因</th><th class="num">人数</th><th class="num">占比</th><th>操作</th></tr></thead>
-      <tbody>${list.map(r => {
-        const n = g.reasons[r] || 0;
-        return `<tr><td>${esc(r)}</td><td class="num">${fmtN(n)}</td><td class="num">${all ? (n / all * 100).toFixed(1) : '0.0'}%</td>
-          <td><button class="link-btn" type="button" data-reason="${esc(r)}" onclick="viewReasonUsers(this.dataset.reason)">查看用户</button></td></tr>`;
-      }).join('')}</tbody>
-    </table>
-  </div>`;
-}
-function viewReasonUsers(r) {
-  LF.sendable = '否';
-  LF.reasons = [r];
-  renderListFilter();
-  doSearch();
-  document.getElementById('um-list').scrollIntoView({ behavior: 'instant', block: 'start' });
-}
-
-function accTableHtml() {
-  const accs = selAccounts().slice().sort((a, b) => {
-    const ci = UM_CHANNELS.findIndex(c => c.id === a.ch) - UM_CHANNELS.findIndex(c => c.id === b.ch);
-    return ci || ((b.stat.subs || 0) - (a.stat.subs || 0));
-  });
-  return `<div class="um-panel" id="um-acc-table">
-    <div class="um-panel-head"><span class="um-panel-title">渠道账号明细</span></div>
-    <div class="um-hscroll">
-    <table class="table table-nowrap um-mini-table">
-      <thead><tr><th>渠道</th><th>渠道账号</th><th class="num">订阅数</th><th class="num">新增订阅</th><th class="num">取消订阅</th><th class="num">已关联数</th><th class="num">可发送数</th><th class="num">可发送率</th></tr></thead>
-      <tbody>${accs.map(a => {
-        const s = accStat(a);
-        const bm = a.ch === 'vbm';
-        const r = rangeSum(a);
-        const c = r.unsub + r.block + r.fail;
-        return `<tr><td>${chBadge(a.ch)}</td><td>${esc(a.name)}</td>
-          <td class="num">${bm ? dash() : fmtN(s.subs)}</td><td class="num">${bm ? dash() : fmtN(r.nw)}</td><td class="num">${bm ? dash() : fmtN(c)}</td>
-          <td class="num">${bm ? dash() : fmtN(s.linked)}</td><td class="num">${fmtN(s.sendable)}</td>
-          <td class="num">${bm ? dash() : (s.sendable / s.subs * 100).toFixed(1) + '%'}</td></tr>`;
-      }).join('')}</tbody>
-    </table></div>
-  </div>`;
-}
-
-/* ---------- 列表筛选（6.3.2） ---------- */
+/* ---------- 列表筛选（6.2.2） ---------- */
 MS['lf-subs'] = { ph: '全部', opts: () => UM_SUB_STATUS.map(s => ({ v: s, l: s })), get: () => LF.subs, set: v => { LF.subs = v; }, disabled: () => UM.ch === 'vbm' };
 MS['lf-reasons'] = { ph: '全部', opts: () => applicableReasons().map(s => ({ v: s, l: s })), get: () => LF.reasons, set: v => { LF.reasons = v; }, disabled: () => LF.sendable === '是' };
 
@@ -825,7 +643,6 @@ async function unlinkRow(id) {
   a.stat.unlinkedNow = (a.stat.unlinkedNow || 0) + 1;   // 已关联数为实时；可发送 / 不可发送原因按快照，次日 04:00 才变化
   showToast('已解除');
   renderTable();
-  renderStats();
 }
 
 /* ---------- 变更记录抽屉（6.3.4） ---------- */
